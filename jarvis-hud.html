@@ -547,6 +547,7 @@
 <div id="settingsPanel">
   <div id="settingsBox">
     <h2>⚙ DEXTOR SETTINGS — BRAIN</h2>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 26 — DEXTOR: MINI IS THE DEFAULT — DOUBLE-CLICK OPENS THE FLOATING CAT + TEXT BOX ONLY, FULL HUD ONLY WITH "full", NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 24 — DEXTOR: RENAMED FROM TORVIS, WAKE WORD DEXTOR, TORVIS + JARVIS AS LEGACY ALIASES, BUILD 23 STREAMER COPILOT KEPT, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 23 — TORVIS: DEXTER-STYLE STREAMER COPILOT, WAKE + GO-LIVE + NEWS + EMAIL DRAFT + DISCORD + OVERLAY + POLL + MODERATION, HUMAN-LIKE SHORT REPLIES, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 22 — TORVIS: MOVIE JARVIS GOLD + CYAN HUD, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
@@ -1602,7 +1603,7 @@ window.addEventListener("pywebviewready", async () => {
   const api = nativeApi();
   if (!api) return;
   const note = $("footerNote");
-  if (note) note.innerHTML = "TORVIS NATIVE — REAL BACKGROUND SERVICES · SCREENSHOTS ARE NEVER SAVED · <span id=\"fpsReadout\">-- FPS</span>";
+  if (note) note.innerHTML = "DEXTOR NATIVE — REAL BACKGROUND SERVICES · SCREENSHOTS ARE NEVER SAVED · <span id=\"fpsReadout\">-- FPS</span>";
   try{
     const st = await api.native_state();
     if (st && typeof st.screen_watch !== "undefined")

@@ -90,6 +90,11 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b25 = None
 
+try:
+    import jarvis_build26 as b26
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b26 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -3047,7 +3052,7 @@ def _run_window(app):
     listening and watching from there. Returns when the window is
     really destroyed (tray Quit)."""
     hud_url = bundled_file("jarvis-hud.html").as_uri()
-    window = webview.create_window("J.A.R.V.I.S.", url=hud_url,
+    window = webview.create_window("D.E.X.T.O.R.", url=hud_url,
                                    js_api=JsApi(app), fullscreen=False)
 
     def _maximize_on_shown():
@@ -3268,22 +3273,27 @@ def main():
         log_error("services", e)
         app.hud.log("⚠ Some background services failed to start, Sir — "
                     "details are in jarvis.log. The HUD still works.")
-    if b25 is not None and b25.is_mini_arg(sys.argv[1:]):
+    if b26 is not None and b26.launch_mode(sys.argv[1:]) == "full":
+        if webview is not None:
+            try:
+                _run_window(app)
+            except Exception as e:  # noqa: BLE001 — full window is optional
+                log_error("window", e)
+                _run_headless(app)
+        else:
+            _run_headless(app)
+    else:
+        # BUILD 26: mini is the default — a plain double-click opens
+        # the floating cat + text box only, never the full HUD.
         try:
             _run_mini(app)
         except Exception as e:  # noqa: BLE001 — fall back to the full HUD
             log_error("mini", e)
             print("Mini mode failed — opening the full window instead.")
-            _run_window(app)
-    elif webview is not None:
-        try:
-            _run_window(app)
-        except Exception as e:  # noqa: BLE001 — WebView2 missing/broken:
-            log_error("webview", e)     # fall back to the browser face
-            print("The app window failed to open — using your browser instead.")
-            _run_headless(app)
-    else:
-        _run_headless(app)
+            if webview is not None:
+                _run_window(app)
+            else:
+                _run_headless(app)
 
 
 if __name__ == "__main__":
