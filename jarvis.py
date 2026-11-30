@@ -1171,6 +1171,11 @@ class JsApi:
                 cat.resize(size, size)
             except Exception:  # noqa: BLE001
                 pass
+        if cat is not None and str(mood) in ("happy", "excited", "proud"):
+            try:
+                cat.evaluate_js("wave()")
+            except Exception:  # noqa: BLE001
+                pass
 
     def move_cat(self, x, y):
         """BUILD 27: drag the cat anywhere — the cat page calls this
@@ -3298,6 +3303,10 @@ def _run_mini(app):
                 nxt = b25.next_roam_position(w, h, cur, rng=_random) if b25 is not None else cur
                 try:
                     cat.move(nxt[0], nxt[1])
+                    try:
+                        cat.evaluate_js("pop()")
+                    except Exception:  # noqa: BLE001
+                        pass
                 except Exception:  # noqa: BLE001 — a failed move is not fatal
                     pass
                 cur = nxt
