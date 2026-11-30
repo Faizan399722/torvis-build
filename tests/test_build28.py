@@ -95,7 +95,6 @@ class TestBuild28Moods(unittest.TestCase):
 
     def test_mood_tables_cover_every_mood(self):
         for mood in b28.MOODS:
-            self.assertIn(mood, b28.MOOD_IMAGES)
             self.assertIn(mood, b28.MOOD_VOICE)
             self.assertIn(mood, b28.MOOD_SIZE)
             self.assertIn(mood, b28.MOOD_INTERVAL)
@@ -110,12 +109,18 @@ class TestBuild28Moods(unittest.TestCase):
 
 class TestBuild28Wiring(unittest.TestCase):
     def test_cat_html_has_mood_and_celebrate(self):
+        # BUILD 29: the cat is a drawn SVG character standing on the
+        # window — shirt says "dox" (Dextor's own name), no pictures.
         html = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
         self.assertIn("setMood", html)
-        self.assertIn("dextor-cat-happy.png", html)
-        self.assertIn("dextor-cat-angry.png", html)
-        self.assertIn("dextor-cat-sad.png", html)
+        self.assertIn("<svg", html)
+        self.assertIn("dox", html)
+        self.assertIn("glassesG", html)
         self.assertIn("celebrate", html)
+        self.assertIn("pop()", html)
+        self.assertIn("wave()", html)
+        self.assertNotIn("<img", html)
+        self.assertNotIn("dextor-cat.png", html)
 
     def test_mini_html_has_mood_and_showline(self):
         html = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
@@ -123,13 +128,15 @@ class TestBuild28Wiring(unittest.TestCase):
         self.assertIn("showLine", html)
         self.assertIn("MOOD_VOICE", html)
 
-    def test_builders_include_build28_and_mood_images(self):
+    def test_builders_include_build28_and_no_cat_pictures(self):
         for name in ("appveyor.yml", "build.bat"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("jarvis_build28", text)
-            self.assertIn("dextor-cat-happy.png", text)
-            self.assertIn("dextor-cat-angry.png", text)
-            self.assertIn("dextor-cat-sad.png", text)
+            # BUILD 29: no cat pictures in the exe any more.
+            self.assertNotIn("dextor-cat-happy.png", text)
+            self.assertNotIn("dextor-cat-angry.png", text)
+            self.assertNotIn("dextor-cat-sad.png", text)
+            self.assertNotIn("dextor-cat.png", text)
 
     def test_jarvis_imports_build28_and_pushes_mood(self):
         src = (ROOT / "jarvis.py").read_text(encoding="utf-8")
