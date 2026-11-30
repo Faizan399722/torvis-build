@@ -95,6 +95,11 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b26 = None
 
+try:
+    import jarvis_build27 as b27
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b27 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -1138,6 +1143,19 @@ class JsApi:
     """The API the HUD page sees as window.pywebview.api."""
     def __init__(self, app):
         self._app = app
+
+    def move_cat(self, x, y):
+        """BUILD 27: drag the cat anywhere — the cat page calls this
+        while the user holds the cat; the window follows the cursor
+        and stays where it is dropped."""
+        win = getattr(self, "_cat_window", None)
+        if win is None:
+            return False
+        try:
+            win.move(int(x), int(y))
+            return True
+        except Exception:  # noqa: BLE001 — a failed move is not fatal
+            return False
 
     def native_chat(self, text):
         """Typed HUD command: route it to the REAL brain (backend.chat),
@@ -3172,73 +3190,43 @@ def _run_mini(app):
     except Exception:  # noqa: BLE001
         pass
 
-    def _roam():
-        # The cat glides to a new random spot every 8-15s. Best effort:
-        # if moving fails the cat simply stays where it is.
+    def _place_cat():
+        # Start bottom-left, away from the bottom-right text box.
+        try:
+            w, h = _screen_size()
+            cat.move(16, max(0, h - 196))
+        except Exception:  # noqa: BLE001 — window still opens
+            pass
+
+    try:
+        cat.events.shown += _place_cat
+    except Exception:  # noqa: BLE001
+        pass
+    api._cat_window = cat
+
+    def _teleport():
+        # BUILD 27: the cat sits still, then at a RANDOM time —
+        # sometimes a few seconds, sometimes 2 minutes, sometimes
+        # 3 minutes — it TELEPORTS to a new random spot. No smooth
+        # glide, no fixed 8-15 second beat.
         import random as _random
         import time as _time
         cur = (16, 16)
         while not app._stop_event.is_set():
             try:
-                _time.sleep(b25.roam_interval_seconds() if b25 is not None else 10)
+                wait = b27.roam_interval_seconds() if b27 is not None else 60
+                _time.sleep(wait)
                 w, h = _screen_size()
                 nxt = b25.next_roam_position(w, h, cur, rng=_random) if b25 is not None else cur
-                for (x, y) in (b25.glide_steps(cur, nxt) if b25 is not None else [nxt]):
-                    if app._stop_event.is_set():
-                        break
-                    try:
-                        cat.move(x, y)
-                    except Exception:  # noqa: BLE001
-                        break
-                    _time.sleep(0.03)
+                try:
+                    cat.move(nxt[0], nxt[1])
+                except Exception:  # noqa: BLE001 — a failed move is not fatal
+                    pass
                 cur = nxt
-            except Exception:  # noqa: BLE001 — roam never kills mini mode
+            except Exception:  # noqa: BLE001 — teleport never kills mini mode
                 _time.sleep(5)
 
-    def _hide_both():
-        for win in (cat, text):
-            try:
-                win.hide()
-            except Exception:  # noqa: BLE001
-                pass
-
-    def _show_both():
-        for win in (cat, text):
-            try:
-                win.show()
-                win.restore()
-            except Exception:  # noqa: BLE001
-                pass
-
-    def _quit():
-        app.shutdown()
-        for win in (cat, text):
-            try:
-                win.destroy()
-            except Exception:  # noqa: BLE001
-                pass
-
-    def _on_closing():
-        if app._really_quit:
-            return True
-        _hide_both()
-        try:
-            app._notify_hidden()
-        except Exception:  # noqa: BLE001
-            pass
-        return False
-
-    for win in (cat, text):
-        try:
-            win.events.closing += _on_closing
-        except Exception:  # noqa: BLE001
-            pass
-
-    app._on_restore = _show_both
-    app._on_hide = _hide_both
-    app._on_minimize = _hide_both
-    app._on_quit = _quit
-    threading.Thread(target=_roam, daemon=True).start()
+    threading.Thread(target=_teleport, daemon=True).start()
     webview.start()
     app.shutdown()
 
