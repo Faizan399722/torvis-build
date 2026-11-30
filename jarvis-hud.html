@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>T.O.R.V.I.S. — HUD Interface</title>
+<title>D.E.X.T.O.R. — HUD Interface</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -11,6 +11,11 @@
   :root{
     --bg:#020814;
     --navy:#04101f;
+    /* BUILD 22 — movie JARVIS palette: gold + cyan on dark. */
+    --gold:#D4AF37;
+    --gold-bright:#FFD700;
+    --gold-dim:rgba(212,175,55,.4);
+    --gold-faint:rgba(212,175,55,.14);
     --green:#8affc1;
     --cyan:#00E5FF;
     --cyan-dim:rgba(0,229,255,.35);
@@ -24,29 +29,29 @@
   *{margin:0;padding:0;box-sizing:border-box;}
   html,body{height:100%;overflow:hidden;}
   body{
-    /* BUILD 20 — living deep-space background, NOT a flat solid:
-       a soft cyan glow behind the orb, deep navy fading to near-black
-       at the edges, so the HUD reads as depth, not a flat colour. */
+    /* BUILD 22 — movie JARVIS background: gold + cyan glow on a dark
+       deep-space base, NOT a flat solid and NOT cyan-only. Gold light
+       from the top, cyan light behind the orb, dark navy at the edges. */
     background:
-      radial-gradient(ellipse 90% 62% at 50% 42%, rgba(0,96,170,.30) 0%, rgba(0,44,96,.14) 46%, transparent 72%),
+      radial-gradient(ellipse 90% 62% at 50% 42%, rgba(0,180,255,.28) 0%, rgba(0,44,96,.14) 46%, transparent 72%),
+      radial-gradient(ellipse 60% 42% at 50% 0%, rgba(212,175,55,.16) 0%, rgba(212,175,55,.05) 45%, transparent 70%),
       radial-gradient(ellipse 55% 40% at 50% 112%, rgba(0,229,255,.08) 0%, transparent 62%),
-      linear-gradient(180deg, #051224 0%, #020814 36%, #01040a 76%, #000208 100%);
+      linear-gradient(180deg, #0d0a02 0%, #051224 30%, #020814 55%, #01040a 100%);
     background-attachment:fixed;
     color:var(--text);
     font-family:'Rajdhani','Segoe UI',Arial,sans-serif;
     -webkit-font-smoothing:antialiased;
   }
-  /* BUILD 20 — faint drifting stars (CSS only, transform-only
-     animation: two tiled star layers, almost no CPU). */
+  /* BUILD 22 — faint drifting stars, gold + cyan (movie JARVIS). */
   .stars{position:fixed;inset:-40px;pointer-events:none;z-index:0;
     background-repeat:repeat;animation:starDrift 120s linear infinite;}
   .stars-a{
     background-image:
-      radial-gradient(1px 1px at 22px 34px, rgba(255,255,255,.85), transparent 60%),
+      radial-gradient(1px 1px at 22px 34px, rgba(255,215,0,.9), transparent 60%),
       radial-gradient(1px 1px at 130px 90px, rgba(180,230,255,.7), transparent 60%),
-      radial-gradient(1.5px 1.5px at 210px 40px, rgba(255,255,255,.6), transparent 60%),
+      radial-gradient(1.5px 1.5px at 210px 40px, rgba(255,215,0,.65), transparent 60%),
       radial-gradient(1px 1px at 320px 150px, rgba(0,229,255,.55), transparent 60%),
-      radial-gradient(1px 1px at 70px 190px, rgba(255,255,255,.5), transparent 60%);
+      radial-gradient(1px 1px at 70px 190px, rgba(212,175,55,.55), transparent 60%);
     background-size:360px 220px;opacity:.55;
   }
   .stars-b{
@@ -57,11 +62,13 @@
     background-size:300px 260px;opacity:.35;animation-duration:180s;animation-direction:reverse;
   }
   @keyframes starDrift{from{transform:translateY(0);}to{transform:translateY(-40px);}}
-  /* BUILD 20 — soft glow halo behind the central orb. */
+  /* BUILD 22 — gold + cyan glow halo behind the central orb:
+     gold ring of light on the outside, cyan at the centre, like an
+     arc reactor. */
   #orbGlow{
     position:fixed;left:50%;top:44%;width:min(72vh,680px);aspect-ratio:1/1;
     transform:translate(-50%,-50%);pointer-events:none;z-index:1;border-radius:50%;
-    background:radial-gradient(circle, rgba(0,150,255,.20) 0%, rgba(0,229,255,.07) 42%, transparent 68%);
+    background:radial-gradient(circle, rgba(0,229,255,.20) 0%, rgba(212,175,55,.12) 42%, rgba(255,215,0,.06) 58%, transparent 68%);
     animation:glowBreathe 6s ease-in-out infinite;
   }
   @keyframes glowBreathe{0%,100%{opacity:.85;}50%{opacity:1;}}
@@ -69,13 +76,18 @@
   .grid-overlay{
     position:fixed;inset:0;pointer-events:none;z-index:3;
     background:
-      linear-gradient(rgba(0,229,255,.035) 1px, transparent 1px),
+      linear-gradient(rgba(212,175,55,.05) 1px, transparent 1px),
       linear-gradient(90deg, rgba(0,229,255,.035) 1px, transparent 1px);
     background-size:44px 44px;
     animation:gridPan 90s linear infinite;
   }
   @keyframes gridPan{from{background-position:0 0,0 0;}to{background-position:0 44px,44px 0;}}
-  .scanlines{display:none;}
+  /* BUILD 22 — movie HUD scanline: a thin gold line sweeping slowly
+     down the screen, like the movie JARVIS interface. */
+  .scanlines{display:block;position:fixed;left:0;right:0;height:2px;pointer-events:none;z-index:3;
+    background:linear-gradient(90deg, transparent, rgba(255,215,0,.55), rgba(0,229,255,.45), transparent);
+    box-shadow:0 0 18px rgba(255,215,0,.35);opacity:.5;animation:scanSweep 9s linear infinite;}
+  @keyframes scanSweep{from{top:-2px;}to{top:100%;}}
   .vignette{
     position:fixed;inset:0;pointer-events:none;z-index:2;
     background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
@@ -93,14 +105,14 @@
   #boot.gone{opacity:0;pointer-events:none;}
   #bootBox{width:min(560px,86vw);font-family:'Orbitron',monospace;}
   #bootTitle{
-    font-size:15px;letter-spacing:.45em;color:var(--cyan);
-    text-shadow:0 0 14px var(--cyan);margin-bottom:18px;
+    font-size:15px;letter-spacing:.45em;color:var(--gold-bright);
+    text-shadow:0 0 14px var(--gold), 0 0 26px rgba(0,229,255,.5);margin-bottom:18px;
   }
   #bootLines{font-family:'Rajdhani',monospace;font-size:17px;color:#9fd8e8;line-height:1.9;min-height:170px;}
   #bootLines .ok{color:var(--cyan);}
   #bootFinal{
     margin-top:14px;font-family:'Orbitron',monospace;font-size:21px;letter-spacing:.3em;
-    color:#eaffff;text-shadow:0 0 22px var(--cyan);opacity:0;transition:opacity .5s;
+    color:#fff8dc;text-shadow:0 0 22px var(--gold-bright), 0 0 34px rgba(0,229,255,.6);opacity:0;transition:opacity .5s;
   }
   #bootFinal.show{opacity:1;}
   .cursor{display:inline-block;width:9px;height:18px;background:var(--cyan);vertical-align:-3px;animation:blink .8s steps(1) infinite;}
@@ -123,21 +135,24 @@
   .panel.online{opacity:1;transform:translateY(0);}
   .panel:hover{box-shadow:none;}
   .panel h2{
-    font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.32em;color:var(--cyan);
-    padding:10px 14px 8px;border-bottom:1px solid var(--cyan-faint);
-    text-shadow:0 0 10px rgba(0,229,255,.6);font-weight:700;
+    font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.32em;color:var(--gold-bright);
+    padding:10px 14px 8px;border-bottom:1px solid var(--gold-faint);
+    text-shadow:0 0 10px rgba(212,175,55,.6);font-weight:700;
   }
   /* ---------- top bar ---------- */
+  /* BUILD 22 — movie JARVIS top bar: gold frame, cyan glass. */
   #topbar{
     display:flex;align-items:center;gap:16px;padding:8px 12px;min-height:48px;
-    background:var(--glass);border:1px solid var(--glass-border);border-radius:14px;
+    background:linear-gradient(90deg, rgba(212,175,55,.10), var(--glass) 30%, var(--glass) 70%, rgba(0,229,255,.10));
+    border:1px solid var(--gold-dim);border-radius:14px;
     backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(160,230,255,.08);
+    box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,215,0,.18), 0 0 22px rgba(212,175,55,.12);
   }
-  /* Pic style: the name is small white letters, not a big glowing logo. */
+  /* Pic style: the name is small letters, not a big glowing logo —
+     BUILD 22 makes them GOLD, like the movie JARVIS title. */
   #wordmark{
-    font-family:'Orbitron',sans-serif;font-weight:500;font-size:16px;letter-spacing:.55em;
-    color:#f2fbff;text-shadow:0 0 10px rgba(0,229,255,.55);
+    font-family:'Orbitron',sans-serif;font-weight:700;font-size:16px;letter-spacing:.55em;
+    color:var(--gold-bright);text-shadow:0 0 10px rgba(212,175,55,.8), 0 0 22px rgba(0,229,255,.4);
     white-space:nowrap;
   }
   #wordmark small{display:block;font-size:8px;letter-spacing:.5em;color:var(--muted);font-weight:500;margin-top:2px;}
@@ -161,7 +176,7 @@
     transition:all .25s;white-space:nowrap;
   }
   .chip:hover{box-shadow:0 0 14px rgba(0,229,255,.35);color:var(--text);}
-  .chip.on{color:#04121c;background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 18px rgba(0,229,255,.65);font-weight:700;}
+  .chip.on{color:#1a1200;background:linear-gradient(180deg,#FFD700,#D4AF37);border-color:var(--gold-bright);box-shadow:0 0 18px rgba(255,215,0,.65);font-weight:700;}
   .chip.cam-on{color:#fff;background:#c81e3a;border-color:#ff5b73;box-shadow:0 0 16px rgba(255,59,92,.7);font-weight:700;}
   .chip.cam-on .dot{background:#fff;animation:blink 1s steps(1) infinite;}
   .chip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#54707c;margin-right:7px;vertical-align:1px;}
@@ -180,18 +195,19 @@
   #settingsPanel{display:none;position:fixed;inset:0;background:rgba(2,10,18,.65);z-index:9999;align-items:center;justify-content:center;overflow-y:auto;padding:20px;isolation:isolate;transform:none !important;}
   #settingsBox{position:relative;z-index:10000;background:#071722;transform:none !important;}
   #settingsPanel.open{display:flex !important;}
-  #settingsBox{background:#071722;border:1px solid var(--cyan-dim);border-radius:14px;padding:22px;width:min(520px,92vw);max-height:92vh;overflow-y:auto;box-shadow:0 0 40px rgba(0,229,255,.25);}
-  #settingsBox h2{font-family:'Orbitron',sans-serif;letter-spacing:.2em;font-size:17px;color:var(--cyan);margin:0 0 14px;}
+  #settingsBox{background:#0d0a02;border:1px solid var(--gold-dim);border-radius:14px;padding:22px;width:min(520px,92vw);max-height:92vh;overflow-y:auto;box-shadow:0 0 40px rgba(212,175,55,.25);}
+  #settingsBox h2{font-family:'Orbitron',sans-serif;letter-spacing:.2em;font-size:17px;color:var(--gold-bright);margin:0 0 14px;}
   #settingsBox label{display:block;font-size:12px;letter-spacing:.15em;color:var(--muted);margin:12px 0 4px;text-transform:uppercase;}
   #settingsBox input{width:100%;background:#04121c;border:1px solid var(--cyan-dim);color:var(--text);border-radius:8px;padding:10px;font-size:15px;}
   #settingsBox .row{display:flex;gap:10px;margin-top:18px;}
-  #settingsBox button{flex:1;padding:11px;border-radius:8px;border:1px solid var(--cyan);background:var(--cyan);color:#04121c;font-weight:700;cursor:pointer;}
+  #settingsBox button{flex:1;padding:11px;border-radius:8px;border:1px solid var(--gold-bright);background:linear-gradient(180deg,#FFD700,#D4AF37);color:#1a1200;font-weight:700;cursor:pointer;}
   #settingsBox button.secondary{background:transparent;color:var(--text);}
   /* ---------- middle row: the central circle is the whole HUD ---------- */
   #mid{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;}
   /* BUILD 17 HUD — central circular interface, exactly like the pic:
      thin concentric cyan/green rings, a glowing blue orb in the middle,
      small white T.O.R.V.I.S. letters across the middle. */
+  /* BUILD 22 — gold rings, cyan rings, gold scan arc: movie JARVIS. */
   #orbWrap{
     position:relative;width:min(56vh,520px);aspect-ratio:1/1;margin:0 auto;
   }
@@ -209,14 +225,16 @@
   #orbRings .scan-arc{animation:orbSpin 12s linear infinite;transform-origin:200px 200px;}
   @keyframes orbSpin{to{transform:rotate(360deg);}}
   @keyframes orbSpinRev{to{transform:rotate(-360deg);}}
+  /* BUILD 22 — arc-reactor orb: bright gold-white core, cyan ring of
+     light, gold outer glow. Still the ONLY speaking feedback. */
   #orbCore{
     position:absolute;left:50%;top:50%;width:34%;height:34%;
     transform:translate(-50%,-50%);border-radius:50%;
-    background:radial-gradient(circle at 38% 32%, #cfeeff 0%, #4db2ff 30%, #0b4fd8 58%, #061a4d 82%, #020814 100%);
-    box-shadow:0 0 34px rgba(0,140,255,.85), 0 0 90px rgba(0,140,255,.45), inset 0 0 26px rgba(160,220,255,.75);
+    background:radial-gradient(circle at 38% 32%, #fffbe0 0%, #FFD700 22%, #00E5FF 52%, #0b4fd8 72%, #061a4d 100%);
+    box-shadow:0 0 34px rgba(255,215,0,.85), 0 0 90px rgba(0,229,255,.45), inset 0 0 26px rgba(255,240,180,.85);
     animation:orbPulse 3.2s ease-in-out infinite;
   }
-  @keyframes orbPulse{0%,100%{box-shadow:0 0 34px rgba(0,140,255,.85),0 0 90px rgba(0,140,255,.45),inset 0 0 26px rgba(160,220,255,.75);}50%{box-shadow:0 0 48px rgba(0,170,255,.95),0 0 120px rgba(0,140,255,.55),inset 0 0 34px rgba(180,230,255,.9);}}
+  @keyframes orbPulse{0%,100%{box-shadow:0 0 34px rgba(255,215,0,.85),0 0 90px rgba(0,229,255,.45),inset 0 0 26px rgba(255,240,180,.75);}50%{box-shadow:0 0 48px rgba(255,215,0,.95),0 0 120px rgba(0,229,255,.55),inset 0 0 34px rgba(255,240,180,.9);}}
   /* BUILD 20 — while speaking the orb breathes faster and brighter.
      This is the ONLY speaking feedback: no bar, no strip, no waveform
      anywhere near the text box. */
@@ -225,9 +243,9 @@
   #orbName{
     position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
     text-align:center;pointer-events:none;
-    font-family:'Orbitron',sans-serif;font-weight:500;font-size:clamp(11px,1.6vw,17px);
-    letter-spacing:.5em;text-indent:.5em;color:#f4fbff;
-    text-shadow:0 0 12px rgba(0,229,255,.9), 0 0 3px rgba(255,255,255,.9);
+    font-family:'Orbitron',sans-serif;font-weight:700;font-size:clamp(11px,1.6vw,17px);
+    letter-spacing:.5em;text-indent:.5em;color:#FFF3B0;
+    text-shadow:0 0 12px rgba(255,215,0,.95), 0 0 22px rgba(0,229,255,.7), 0 0 3px rgba(255,255,255,.9);
   }
   /* Camera preview: a small circular inset on the ring, only while the
      camera is on. The red CAMERA: ON chip is the on-screen indicator. */
@@ -276,11 +294,16 @@
   /* center : the circular HUD (the 3D reactor canvas is hidden — see
      #gl below; it stays in the DOM so the reactor script never breaks). */
   #center{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;max-width:760px;margin:0 auto;}
+  /* BUILD 22 — gold HUD corner brackets around the central panel,
+     movie JARVIS style. Pure decoration, pointer-events none. */
+  #center::before,#center::after{content:"";position:absolute;width:64px;height:64px;pointer-events:none;z-index:1;}
+  #center::before{top:6px;left:6px;border-top:2px solid var(--gold-bright);border-left:2px solid var(--gold-bright);border-top-left-radius:10px;box-shadow:-2px -2px 12px rgba(255,215,0,.25);}
+  #center::after{bottom:6px;right:6px;border-bottom:2px solid var(--gold-bright);border-right:2px solid var(--gold-bright);border-bottom-right-radius:10px;box-shadow:2px 2px 12px rgba(255,215,0,.25);}
   #gl{display:none;}
   #stateLabel{
     text-align:center;pointer-events:none;margin-top:8px;
-    font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.5em;color:var(--cyan);
-    text-shadow:0 0 12px var(--cyan);
+    font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.5em;color:var(--gold-bright);
+    text-shadow:0 0 12px rgba(212,175,55,.8), 0 0 20px rgba(0,229,255,.4);
   }
   #coreReadout{
     text-align:center;pointer-events:none;margin-top:10px;
@@ -310,9 +333,9 @@
   #bottombar{
     display:none;
     padding:10px 12px 12px;
-    background:var(--glass);border:1px solid var(--glass-border);border-radius:14px;
+    background:var(--glass);border:1px solid var(--gold-dim);border-radius:14px;
     backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(160,230,255,.08);
+    box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,215,0,.18), 0 0 22px rgba(212,175,55,.12);
   }
   body.text-open #bottombar{display:block;animation:cmdSlide .35s ease;}
   @keyframes cmdSlide{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
@@ -339,30 +362,31 @@
   #cmdInput::placeholder{color:#4d7382;letter-spacing:.14em;}
   #sendBtn{
     font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:.24em;padding:12px 24px;cursor:pointer;
-    background:rgba(0,229,255,.1);border:1px solid var(--cyan);color:var(--cyan);border-radius:4px;transition:all .25s;
+    background:rgba(212,175,55,.14);border:1px solid var(--gold-bright);color:var(--gold-bright);border-radius:4px;transition:all .25s;
   }
-  #sendBtn:hover{background:var(--cyan);color:#04121c;box-shadow:0 0 20px rgba(0,229,255,.6);}
+  #sendBtn:hover{background:linear-gradient(180deg,#FFD700,#D4AF37);color:#1a1200;box-shadow:0 0 20px rgba(255,215,0,.6);}
   #footerNote{text-align:center;font-size:12.5px;color:#3f6472;letter-spacing:.16em;padding-top:2px;}
-  /* BUILD 20 — floating "Text" button, bottom left, always visible
-     and clickable: opens/closes the text box. Nothing may cover it. */
+  /* BUILD 22 — floating "Text" button, bottom left, GOLD like the
+     movie JARVIS controls; still always visible and clickable, still
+     moves above the text box when it opens (BUILD 21 fix 8). */
   #textFab{
     position:fixed;left:18px;bottom:18px;z-index:60;
     display:flex;align-items:center;gap:8px;
     font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:.22em;
-    color:#eaffff;padding:13px 20px;border-radius:999px;cursor:pointer;
-    background:rgba(4,26,44,.72);border:1px solid var(--cyan);
+    color:#FFF3B0;padding:13px 20px;border-radius:999px;cursor:pointer;
+    background:rgba(30,22,2,.78);border:1px solid var(--gold-bright);
     backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-    box-shadow:0 0 22px rgba(0,229,255,.35), 0 8px 24px rgba(0,0,0,.5);
+    box-shadow:0 0 22px rgba(255,215,0,.4), 0 8px 24px rgba(0,0,0,.5);
     transition:all .25s;
   }
-  #textFab:hover{box-shadow:0 0 32px rgba(0,229,255,.65), 0 8px 24px rgba(0,0,0,.5);transform:translateY(-2px);}
+  #textFab:hover{box-shadow:0 0 32px rgba(255,215,0,.7), 0 8px 24px rgba(0,0,0,.5);transform:translateY(-2px);}
   /* BUILD 21 fix 8: when the text box is open, the Text button must
      NEVER sit on top of it. CSS fallback lifts it above the box
      (same left offset); the JS positionTextFab() below measures the
      real box height so it sits just above it, and returns it to
      bottom-left (18px) when the box closes. */
   body.text-open #textFab{bottom:120px;}
-  #textFab[aria-pressed="true"]{background:var(--cyan);color:#04121c;}
+  #textFab[aria-pressed="true"]{background:linear-gradient(180deg,#FFD700,#D4AF37);color:#1a1200;}
   @media (max-width:980px){
     #textFab{left:12px;bottom:12px;padding:11px 16px;}
   }
@@ -384,7 +408,7 @@
 </style>
 </head>
 <body>
-<!-- BUILD 20 background layers: drifting stars + glow halo behind the orb.
+<!-- BUILD 22 background layers: gold + cyan drifting stars + glow halo behind the orb.
      Pure CSS, pointer-events none, behind every panel. -->
 <div class="stars stars-a" aria-hidden="true"></div>
 <div class="stars stars-b" aria-hidden="true"></div>
@@ -406,7 +430,7 @@
 <div id="app">
   <!-- TOP BAR -->
   <div class="panel" id="topbar">
-    <div id="wordmark">T.O.R.V.I.S.<small>PERSONAL AI AGENT</small></div>
+    <div id="wordmark">D.E.X.T.O.R.<small>PERSONAL AI AGENT</small></div>
     <div id="clockBox">
       <div id="clock">00:00:00</div>
       <div id="dateLine">—</div>
@@ -442,14 +466,14 @@
       <div class="chip" id="cameraChip" title="Camera is always on — local only, never streamed, no face recognition"><span class="dot"></span>CAMERA: ON</div>
       <div class="chip" id="clapChip" title="Clap wake is always on — double clap only, speech never wakes"><span class="dot"></span>CLAP WAKE: ON</div>
       <div class="chip" id="gestureChip" title="Hand gestures are always on — local only"><span class="dot"></span>GESTURES: ON</div>
-      <div class="chip" id="hudModeChip" title="Toggle HUD mode — the full animated TORVIS HUD"><span class="dot"></span>HUD MODE: OFF</div>
+      <div class="chip" id="hudModeChip" title="Toggle HUD mode — the full animated DEXTOR HUD"><span class="dot"></span>HUD MODE: OFF</div>
       <div class="chip" id="autopilotChip" title="Toggle full autopilot — off by default, no confirm when on, protected list and own-stuff-only still apply"><span class="dot"></span>AUTOPILOT: OFF</div>
       <div class="chip" id="filesChip" title="Show the file explorer drawer">FILES</div>
       <div class="chip" id="logChip" title="Show the task log drawer">LOG</div>
-      <button class="iconbtn" id="settingsBtn" title="Settings — change TORVIS brain, model and API key">⚙</button>
-      <button class="iconbtn" id="minBtn" title="Minimize TORVIS to the taskbar — click the taskbar icon to bring it back">—</button>
+      <button class="iconbtn" id="settingsBtn" title="Settings — change DEXTOR brain, model and API key">⚙</button>
+      <button class="iconbtn" id="minBtn" title="Minimize DEXTOR to the taskbar — click the taskbar icon to bring it back">—</button>
       <button class="iconbtn" id="muteBtn" title="Toggle voice">🔊</button>
-      <button class="iconbtn" id="stopSpeakBtn" title="Stop speaking — interrupt TORVIS mid-sentence">⏹</button>
+      <button class="iconbtn" id="stopSpeakBtn" title="Stop speaking — interrupt DEXTOR mid-sentence">⏹</button>
     </div>
   </div>
 
@@ -468,24 +492,24 @@
            letters across the middle. -->
       <div id="orbWrap">
         <svg id="orbRings" viewBox="0 0 400 400" aria-hidden="true">
-          <circle cx="200" cy="200" r="196" fill="none" stroke="#00E5FF" stroke-width="1" opacity="0.35"/>
-          <circle cx="200" cy="200" r="186" fill="none" stroke="#8affc1" stroke-width="1" opacity="0.35" stroke-dasharray="2 7"/>
-          <g class="spin"><circle cx="200" cy="200" r="172" fill="none" stroke="#00E5FF" stroke-width="1.2" opacity="0.55" stroke-dasharray="52 26 8 26"/></g>
-          <circle cx="200" cy="200" r="152" fill="none" stroke="#00E5FF" stroke-width="1" opacity="0.3"/>
-          <g class="spin-rev"><circle cx="200" cy="200" r="136" fill="none" stroke="#8affc1" stroke-width="1.4" opacity="0.6" stroke-dasharray="70 40 10 40"/></g>
-          <circle cx="200" cy="200" r="112" fill="none" stroke="#00E5FF" stroke-width="1" opacity="0.35" stroke-dasharray="1 5"/>
-          <g class="spin-fast"><circle cx="200" cy="200" r="96" fill="none" stroke="#00E5FF" stroke-width="1.2" opacity="0.5" stroke-dasharray="30 18"/></g>
-          <!-- BUILD 17 scan arc — a bright tick/sweep arc rotating continuously (12s), so the circle background always moves. -->
-          <g class="scan-arc"><circle cx="200" cy="200" r="196" fill="none" stroke="#7dffce" stroke-width="2.5" opacity="0.85" stroke-dasharray="90 1141" stroke-linecap="round"/><circle cx="396" cy="200" r="3.5" fill="#7dffce" opacity="0.9"/></g>
-          <circle cx="200" cy="200" r="84" fill="none" stroke="#7db8ff" stroke-width="1" opacity="0.3"/>
+          <circle cx="200" cy="200" r="196" fill="none" stroke="#D4AF37" stroke-width="1.4" opacity="0.55"/>
+          <circle cx="200" cy="200" r="186" fill="none" stroke="#00E5FF" stroke-width="1" opacity="0.4" stroke-dasharray="2 7"/>
+          <g class="spin"><circle cx="200" cy="200" r="172" fill="none" stroke="#FFD700" stroke-width="1.4" opacity="0.7" stroke-dasharray="52 26 8 26"/></g>
+          <circle cx="200" cy="200" r="152" fill="none" stroke="#D4AF37" stroke-width="1" opacity="0.4"/>
+          <g class="spin-rev"><circle cx="200" cy="200" r="136" fill="none" stroke="#00E5FF" stroke-width="1.4" opacity="0.65" stroke-dasharray="70 40 10 40"/></g>
+          <circle cx="200" cy="200" r="112" fill="none" stroke="#FFD700" stroke-width="1" opacity="0.45" stroke-dasharray="1 5"/>
+          <g class="spin-fast"><circle cx="200" cy="200" r="96" fill="none" stroke="#00E5FF" stroke-width="1.2" opacity="0.55" stroke-dasharray="30 18"/></g>
+          <!-- BUILD 22 scan arc — bright GOLD sweep rotating continuously (12s), so the circle background always moves. -->
+          <g class="scan-arc"><circle cx="200" cy="200" r="196" fill="none" stroke="#FFD700" stroke-width="2.5" opacity="0.9" stroke-dasharray="90 1141" stroke-linecap="round"/><circle cx="396" cy="200" r="3.5" fill="#FFD700" opacity="0.95"/></g>
+          <circle cx="200" cy="200" r="84" fill="none" stroke="#D4AF37" stroke-width="1" opacity="0.4"/>
         </svg>
         <div id="orbCore"></div>
-        <div id="orbName">T.O.R.V.I.S.</div>
+        <div id="orbName">D.E.X.T.O.R.</div>
         <video id="camPreview" autoplay muted playsinline title="Camera preview — local only, never streamed"></video>
         <div id="camIndicator">● CAMERA: ON</div>
         <div id="gestureIndicator">✋ GESTURES: OFF</div>
       </div>
-      <div id="coreReadout">TORVIS · SYSTEMS NOMINAL</div>
+      <div id="coreReadout">DEXTOR · SYSTEMS NOMINAL</div>
       <div id="stateLabel">SYSTEMS NOMINAL</div>
       <div id="sysLine">CPU — · RAM — · DISK —</div>
     </div>
@@ -522,8 +546,11 @@
      always sits above the HUD. -->
 <div id="settingsPanel">
   <div id="settingsBox">
-    <h2>⚙ TORVIS SETTINGS — BRAIN</h2>
-    <p style="color:#00E5FF;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 21 HUD — TORVIS: FAST ANSWERS, CLEAR PRONUNCIATION, REMEMBERS TASKS, AUTO BRIEFING, ALWAYS ON, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
+    <h2>⚙ DEXTOR SETTINGS — BRAIN</h2>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 24 — DEXTOR: RENAMED FROM TORVIS, WAKE WORD DEXTOR, TORVIS + JARVIS AS LEGACY ALIASES, BUILD 23 STREAMER COPILOT KEPT, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 23 — TORVIS: DEXTER-STYLE STREAMER COPILOT, WAKE + GO-LIVE + NEWS + EMAIL DRAFT + DISCORD + OVERLAY + POLL + MODERATION, HUMAN-LIKE SHORT REPLIES, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 22 — TORVIS: MOVIE JARVIS GOLD + CYAN HUD, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
+    <p style="color:#00E5FF;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 21 HUD — TORVIS: FAST ANSWERS, CLEAR PRONUNCIATION, REMEMBERS TASKS, AUTO BRIEFING, ALWAYS ON, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK</p>
     <p style="color:#00E5FF;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 18 HUD — TORVIS: CLAP WAKE, GESTURE CONTROL, HUD MODE, TASKBAR + TRAY, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK</p>
     <p style="color:#00E5FF;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 17 HUD — TORVIS: CAMERA ACCESS, LOCAL ONLY, PHOTO IN H: DRIVE, NEVER STREAMED, NO FACE RECOGNITION, KALI VM TYPING, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK</p>
     <p style="color:var(--muted);font-size:12px;letter-spacing:.1em;margin:0 0 10px;">BUILD 15 — FULL CHAT MEMORY, GOOGLE CALENDAR, NEURAL VOICE, LOW LATENCY, NEVER SILENT, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK · BUILD 14 — VOICE FIXED, MEMORY, PROACTIVE, STREAMING, ROMAN URDU, PC CONTROL, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK</p>
