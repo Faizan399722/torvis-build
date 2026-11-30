@@ -16,6 +16,12 @@ What was added (`jarvis_build23.py` + 11 new `stream_*` tools in `backend.py`):
 - **Moderation:** live report, ban (two-step confirm + log), Twitch poll, giveaway suggestion at 0 viewers, lock screen (two-step confirm).
 - **Personality:** "I'm home" ritual, short teasing replies. Voice: neural TTS, male, calm — no voice cloned, no pitch/speed numbers invented (none were available in the research).
 
+## BUILD 27 — THE CAT, FIXED THE WAY FAIZAN ASKED (2026-11-30)
+
+- **Cat:** the drawn SVG was ugly — replaced with a proper white-cat picture (dextor-cat.png: white cat, gold collar, cyan/gold glow). The black background disappears over the desktop, so the cat floats.
+- **Movement:** the cat moved every 8–15 seconds and glided smoothly — wrong. Now it sits still, then at a RANDOM time (sometimes a few seconds, sometimes 2 minutes, sometimes 3 minutes) it **teleports** to a new random spot. No sliding. You can also drag it anywhere yourself and it stays where you drop it.
+- **Voice:** the mini text box spoke with whatever voice the browser picked by default. Now it picks a calm male natural voice (Guy / Christopher / Ryan Online first), slower and lower — the closest match to the calm voice in the videos. An exact copy of that voice is not possible (no voice clone).
+
 ## BUILD 26 — MINI IS THE DEFAULT (2026-11-30)
 
 A plain double-click of `DEXTOR.exe` used to open the full HUD window. Faizan does not want that interface any more, so from BUILD 26 the default is mini: **double-click `DEXTOR.exe` and you get ONLY the floating cat + the text box**, nothing else. The full HUD opens only with `DEXTOR.exe full`. Also fixed: the window title bar said "J.A.R.V.I.S." and the HUD footer said "TORVIS NATIVE" — both now say DEXTOR.
