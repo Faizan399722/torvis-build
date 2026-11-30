@@ -100,6 +100,11 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b27 = None
 
+try:
+    import jarvis_build28 as b28
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b28 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -1144,6 +1149,29 @@ class JsApi:
     def __init__(self, app):
         self._app = app
 
+    def _push_mood(self, mood):
+        """BUILD 28: tell the cat window (face) and the text window
+        (voice) which mood Dextor is in. The cat also grows/shrinks
+        with the feeling — happy is bigger, sad is smaller, like the
+        cat in the video that is big on the desktop and tiny on the
+        stream. Best effort — missing windows simply mean the full
+        HUD is running instead."""
+        for attr in ("_cat_window", "_text_window"):
+            win = getattr(self, attr, None)
+            if win is None:
+                continue
+            try:
+                win.evaluate_js("setMood(%r)" % str(mood))
+            except Exception:  # noqa: BLE001
+                pass
+        cat = getattr(self, "_cat_window", None)
+        if cat is not None and b28 is not None:
+            try:
+                size = b28.MOOD_SIZE.get(str(mood), 180)
+                cat.resize(size, size)
+            except Exception:  # noqa: BLE001
+                pass
+
     def move_cat(self, x, y):
         """BUILD 27: drag the cat anywhere — the cat page calls this
         while the user holds the cat; the window follows the cursor
@@ -1180,6 +1208,40 @@ class JsApi:
         shown = calm_reply(reply)
         if shown != str(reply).strip():
             log_error("native_chat_details", reply)
+        # BUILD 28: Dextor feels things. The mood comes from what the
+        # user just said and whether Dextor's last reply was a
+        # suggestion the user ignored or refused. The extra line is a
+        # blackmail JOKE (words only — nothing is ever sent) or a good
+        # deed when happy. The cat face + voice follow the mood.
+        try:
+            if b28 is not None:
+                if not hasattr(self, "_mood"):
+                    self._mood = b28.MoodState()
+                self._last_msg_time = time.time()
+                mood, extra = self._mood.update(str(text), shown)
+                # BUILD 28: a sad Dextor refuses work, like a human
+                # who is sad. First time: refuse. If the user insists
+                # (asks again), he does it — sadly.
+                if self._mood.should_refuse(str(text)):
+                    self._mood.note_refusal()
+                    shown = b28.SAD_REFUSE
+                elif (self._mood.mood == "sad"
+                        and b28.is_task_request(str(text))
+                        and getattr(self._mood, "_sad_refusals", 0) >= 1):
+                    self._mood.note_insistence()
+                    shown = b28.SAD_COMPLY + shown
+                elif extra:
+                    shown = shown + " " + extra
+                # BUILD 28: late at night a neutral Dextor gets sleepy
+                # and yawns, like a human.
+                if mood == "neutral" and b28.time_mood(
+                        __import__("datetime").datetime.now().hour) == "sleepy":
+                    mood = "sleepy"
+                    self._mood.set_mood("sleepy")
+                    shown = shown + " " + b28.SLEEPY_LINES[0]
+                self._push_mood(mood)
+        except Exception:  # noqa: BLE001 — mood never breaks a reply
+            pass
         # BUILD 14: HUD speechSynthesis is the PRIMARY voice — the HUD
         # speaks `shown` itself as soon as it receives it. Python
         # pyttsx3 is only the backup (HUD calls native_speak_fallback
@@ -3203,6 +3265,7 @@ def _run_mini(app):
     except Exception:  # noqa: BLE001
         pass
     api._cat_window = cat
+    api._text_window = text
 
     def _teleport():
         # BUILD 27: the cat sits still, then at a RANDOM time —
@@ -3214,7 +3277,22 @@ def _run_mini(app):
         cur = (16, 16)
         while not app._stop_event.is_set():
             try:
-                wait = b27.roam_interval_seconds() if b27 is not None else 60
+                # BUILD 28: how often the cat teleports follows how
+                # it feels — happy is energetic, sad barely moves,
+                # bored wanders a lot.
+                mood = "neutral"
+                try:
+                    if b28 is not None and hasattr(api, "_mood"):
+                        mood = api._mood.mood
+                except Exception:  # noqa: BLE001
+                    pass
+                if b28 is not None:
+                    lo, hi = b28.MOOD_INTERVAL.get(mood, (5, 180))
+                    wait = _random.randint(lo, hi)
+                elif b27 is not None:
+                    wait = b27.roam_interval_seconds()
+                else:
+                    wait = 60
                 _time.sleep(wait)
                 w, h = _screen_size()
                 nxt = b25.next_roam_position(w, h, cur, rng=_random) if b25 is not None else cur
@@ -3227,6 +3305,34 @@ def _run_mini(app):
                 _time.sleep(5)
 
     threading.Thread(target=_teleport, daemon=True).start()
+
+    def _idle_watch():
+        # BUILD 28: nothing happening for 5 minutes and Dextor is
+        # neutral — he gets BORED, wanders to a new spot and says so,
+        # like a human waiting around.
+        import time as _time2
+        while not app._stop_event.is_set():
+            _time2.sleep(30)
+            try:
+                if b28 is None or not hasattr(api, "_mood"):
+                    continue
+                last = getattr(api, "_last_msg_time", None)
+                if last is None:
+                    api._last_msg_time = _time2.time()
+                    continue
+                idle = _time2.time() - last
+                if b28.idle_mood(idle / 60.0, api._mood.mood) != "bored":
+                    continue
+                api._mood.set_mood("bored")
+                api._push_mood("bored")
+                try:
+                    text.evaluate_js("showLine(%r)" % b28.BORED_LINES[0])
+                except Exception:  # noqa: BLE001
+                    pass
+            except Exception:  # noqa: BLE001 — boredom never kills mini mode
+                pass
+
+    threading.Thread(target=_idle_watch, daemon=True).start()
     webview.start()
     app.shutdown()
 
