@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dextor — text</title>
+<style>
+  /* BUILD 25 — the floating text box. Always visible, bottom-right,
+     no full window. Type, press Enter or SEND, Dextor answers in the
+     same box and speaks it. Same native_chat() path as the HUD. */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden;
+    font-family: 'Segoe UI', Arial, sans-serif; }
+  .box { width: 100%; height: 100%; background: rgba(4, 18, 32, .92);
+    border: 1px solid rgba(0, 229, 255, .45); border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px; }
+  .title { color: #FFD700; font-size: 12px; font-weight: 700; letter-spacing: .3em; }
+  #reply { flex: 1; color: #cfeef7; font-size: 14px; line-height: 1.45; overflow: auto; }
+  .row { display: flex; gap: 8px; }
+  #cmdInput { flex: 1; background: rgba(0,229,255,.08); color: #fff;
+    border: 1px solid rgba(0,229,255,.5); border-radius: 8px;
+    padding: 9px 10px; font-size: 14px; outline: none; }
+  #cmdInput:focus { border-color: #00E5FF; box-shadow: 0 0 12px rgba(0,229,255,.35); }
+  #sendBtn { background: linear-gradient(180deg,#FFD700,#D4AF37); color: #1a1200;
+    border: none; border-radius: 8px; padding: 0 16px; font-weight: 700; cursor: pointer; }
+  #sendBtn:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="title">D.E.X.T.O.R.</div>
+    <div id="reply">Good evening, Sir. Type below — I am listening.</div>
+    <div class="row">
+      <input id="cmdInput" type="text" placeholder="Type a command, Sir…" autocomplete="off">
+      <button id="sendBtn">SEND</button>
+    </div>
+  </div>
+<script>
+  const $ = id => document.getElementById(id);
+  function speak(text) {
+    try {
+      if ("speechSynthesis" in window) {
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      }
+    } catch (e) {}
+  }
+  async function send() {
+    const v = $("cmdInput").value.trim();
+    if (!v) return;
+    $("cmdInput").value = "";
+    $("reply").textContent = "…";
+    $("sendBtn").disabled = true;
+    try {
+      const reply = await window.pywebview.api.native_chat(v);
+      $("reply").textContent = reply;
+      speak(reply);
+    } catch (e) {
+      $("reply").textContent = "Something went wrong, Sir — one more try usually settles it.";
+    }
+    $("sendBtn").disabled = false;
+    $("cmdInput").focus();
+  }
+  $("sendBtn").addEventListener("click", send);
+  $("cmdInput").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+  $("cmdInput").focus();
+</script>
+</body>
+</html>
