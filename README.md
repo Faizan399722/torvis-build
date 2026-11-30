@@ -16,6 +16,18 @@ What was added (`jarvis_build23.py` + 11 new `stream_*` tools in `backend.py`):
 - **Moderation:** live report, ban (two-step confirm + log), Twitch poll, giveaway suggestion at 0 viewers, lock screen (two-step confirm).
 - **Personality:** "I'm home" ritual, short teasing replies. Voice: neural TTS, male, calm — no voice cloned, no pitch/speed numbers invented (none were available in the research).
 
+## BUILD 28 — DEXTOR FEELS THINGS, LIKE A HUMAN (2026-11-30)
+
+Faizan watched the TikTok video https://www.tiktok.com/@dexter.copilot/video/7713348422207606029 ("I have a cat living on a screen" — Dexter: "I'm the one who can leak your Tinder to your girlfriend... so chop chop") and asked for the same feelings. What the video shows: the cat sits in the middle of the desktop, then pops up standing somewhere else, then sits tiny at the bottom of the stream design — it teleports AND changes size, never glides.
+
+- **Happy:** when Faizan says thanks, compliments him, or does what he suggested. Face turns happy, he gets bigger and bouncier, voice brighter — and he does something GOOD (lines up the next step, tidies the task list).
+- **Angry:** when Dextor suggests something and Faizan ignores it or says no. 1st ignore: annoyed warning. 2nd ignore: the blackmail joke — "Do it, Sir — or I'll send these things to someone close to you." **Words only, like the staged video: Dextor NEVER sends, shares or leaks anything to anyone.** When Faizan does the task or says sorry, Dextor forgives him and goes back to normal.
+- **Sad:** when Faizan is sad, or Dextor fails. Face turns sad, voice soft and slow — and a sad Dextor REFUSES to do work ("Not now, Sir... I don't feel like working right now"). If Faizan insists, he does it sadly.
+- **Proud:** when Faizan achieves something ("I did it, I passed!") — Dextor is proud of him.
+- **Bored:** nothing happens for 5 minutes — Dextor gets bored, wanders to a new spot and says so.
+- **Sleepy:** late at night (11pm–6am) — Dextor gets sleepy and yawns.
+- **Feelings change the body:** happy = bigger + bouncing celebration, sad = smaller and slow, angry = sharp, bored = teleports a lot, sleepy = barely moves. Four faces: dextor-cat.png / dextor-cat-happy.png / dextor-cat-angry.png / dextor-cat-sad.png (same original white cat with the gold collar — no "dex" shirt, no copied mascot).
+
 ## BUILD 27 — THE CAT, FIXED THE WAY FAIZAN ASKED (2026-11-30)
 
 - **Cat:** the drawn SVG was ugly — replaced with a proper white-cat picture (dextor-cat.png: white cat, gold collar, cyan/gold glow). The black background disappears over the desktop, so the cat floats.
