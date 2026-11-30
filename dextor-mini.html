@@ -36,7 +36,12 @@
     </div>
   </div>
 <script>
-  const $ = id => document.getElementById(id);
+  // BUILD 28 — moods. Python calls setMood(...) after every reply;
+  // the voice follows the feeling: happy is brighter, angry is
+  // slower and lower, sad is soft and slow.
+  let _mood = "neutral";
+  const MOOD_VOICE = {happy: [1.0, 1.05], neutral: [0.9, 0.9], angry: [0.85, 0.85], sad: [0.85, 0.95]};
+  function setMood(mood) { if (MOOD_VOICE[mood]) _mood = mood; }
   // BUILD 27 — voice: the old code spoke with whatever voice the
   // browser picked by default, which sounded bad. Now it picks a
   // calm male natural voice (Guy / Christopher / Ryan Online first),
@@ -55,12 +60,19 @@
              vs.find(v => /^en/i.test(v.lang || "")) || null;
     } catch (e) { return null; }
   }
-  function speak(text) {
+  // BUILD 28 — showLine: Python calls this when Dextor speaks on his
+  // own (bored after 5 quiet minutes). It shows the line and speaks
+  // it, the same as a reply.
+  function showLine(text) {
+    $("reply").textContent = text;
+    speak(text);
+  }
     try {
       if ("speechSynthesis" in window) {
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.rate = 0.9; u.pitch = 0.9; u.volume = 1;
+        const tone = MOOD_VOICE[_mood] || MOOD_VOICE.neutral;
+        u.rate = tone[0]; u.pitch = tone[1]; u.volume = 1;
         const v = pickVoice();
         if (v) u.voice = v;
         speechSynthesis.speak(u);
