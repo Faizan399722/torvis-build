@@ -2,61 +2,163 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Dextor — floating cat</title>
+<title>Dextor</title>
 <style>
-  /* BUILD 27 — the floating cat. A proper white-cat picture
-     (dextor-cat.png), not the ugly drawn SVG. The picture is on a
-     pure black background, so mix-blend-mode: screen makes the black
-     disappear and the cat floats over the desktop. It bobs gently in
-     place. The Python side TELEPORTS the whole window to a new random
-     spot at random times (seconds to 3 minutes) — never a smooth
-     glide. You can also drag the cat anywhere yourself: hold it and
-     move it, it stays where you drop it. */
+  /* BUILD 29 — Faizan's own character, drawn by him and adjusted
+     only a little by Muse: the shirt is shorter and the legs are
+     shorter and stubbier, so the whole cat is more compact like the
+     one in his screenshot; the inner ears are pink like the
+     screenshot; the shirt says "dox" (Dextor's own name, not
+     Dexter's brand). The tail is exactly as Faizan drew it — not
+     touched. No background at all: just the thing standing in
+     front, on the desktop. And NO pictures: the cat is drawn live
+     as SVG and animated every frame — it breathes, swishes its
+     tail, bobs its head, looks around, pops into a new spot when it
+     teleports, and waves when something good happens. */
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
-  .cat { width: 160px; height: 160px; object-fit: contain;
-    mix-blend-mode: screen; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45));
-    animation: bob 3s ease-in-out infinite; cursor: grab; -webkit-user-drag: none; }
-  .cat:active { cursor: grabbing; }
-  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-  /* BUILD 28: celebrating — a bigger, bouncier hop when Dextor is happy. */
-  @keyframes celebrate { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-22px) scale(1.06); } 60% { transform: translateY(0) scale(0.98); } }
-  .cat.celebrate { animation: celebrate 0.9s ease-in-out infinite; }
-  .name { position: absolute; bottom: 4px; width: 100%; text-align: center;
-    font: 700 12px 'Segoe UI', Arial, sans-serif; letter-spacing: .35em;
-    color: #FFD700; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  body { display: flex; align-items: flex-end; justify-content: center; }
+  .stage { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center;
+    filter: drop-shadow(0 0 10px rgba(0,229,255,.45)) drop-shadow(0 0 22px rgba(255,215,0,.25)); }
+  svg { width: 96%; height: 96%; overflow: visible; }
+
+  /* Living idle motion. */
+  #bodyG { animation: breathe 2.6s ease-in-out infinite; transform-origin: 200px 270px; }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.015, 1.025); } }
+  #tailG { animation: tailsway 2.2s ease-in-out infinite; transform-origin: 250px 390px; }
+  @keyframes tailsway { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(14deg); } }
+  #headG { animation: headbob 3.4s ease-in-out infinite; transform-origin: 200px 210px; }
+  @keyframes headbob { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(1.2deg); } }
+  #lookG { animation: lookaround 9s ease-in-out infinite; transform-origin: 200px 140px; }
+  @keyframes lookaround { 0%, 78%, 100% { transform: rotate(0deg); } 82% { transform: rotate(-3deg); } 88% { transform: rotate(3deg); } 94% { transform: rotate(0deg); } }
+
+  /* Teleport pop: the cat pops in when it appears in a new spot. */
+  .pop #catG { animation: popin .35s ease-out; }
+  @keyframes popin { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+  #catG { transform-origin: 200px 430px; }
+
+  /* BUILD 28 moods — the same character, feeling things. */
+  .mood-happy #catG { animation: celebrate .9s ease-in-out infinite; }
+  @keyframes celebrate { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-32px) scale(1.05); } 60% { transform: translateY(0) scale(.98); } }
+  .mood-angry #stage { filter: drop-shadow(0 0 10px rgba(255,60,60,.55)) drop-shadow(0 0 22px rgba(255,0,0,.3)); }
+  .mood-angry #catG { animation: angershake .5s ease-in-out infinite; }
+  @keyframes angershake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-1deg); } 75% { transform: translateX(3px) rotate(1deg); } }
+  .mood-angry #glassesG { transform: translateY(4px) rotate(-2deg); }
+  .mood-sad #catG { animation: saddroop 3s ease-in-out infinite; }
+  @keyframes saddroop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+  .mood-sad #tailG { animation-duration: 5s; }
+  .mood-sad #stage { filter: drop-shadow(0 0 10px rgba(80,140,255,.4)); }
+  .mood-bored #headG { animation-duration: 6s; }
+  .mood-bored #catG { transform: rotate(-2deg); }
+  .mood-sleepy #catG { animation: saddroop 4s ease-in-out infinite; }
+  .mood-sleepy #tailG { animation-duration: 6s; }
+  /* Waving arm when something good happens. */
+  .waving #armR { animation: wave .45s ease-in-out 4; transform-origin: 265px 300px; }
+  @keyframes wave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-55deg) translateY(-16px); } }
 </style>
 </head>
 <body>
-  <img id="catImg" class="cat" src="dextor-cat.png" alt="Dextor the cat" draggable="false">
-  <div class="name">DEXTOR</div>
+  <div class="stage" id="stage">
+    <svg viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg" aria-label="Dextor the cat, standing">
+      <g id="catG">
+        <g stroke="#2a3550" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+          <!-- tail: Faizan's own, untouched -->
+          <g id="tailG">
+            <path d="M250 395 C310 400 345 360 335 310 C330 285 345 270 360 268 C340 262 318 280 318 310 C320 345 295 365 252 360 Z" fill="#f4f6f9"/>
+          </g>
+          <!-- feet / legs: shortened, stubbier -->
+          <path d="M150 340 L150 392 Q150 408 168 408 L200 408 Q212 408 210 394 L205 340 Z" fill="#f4f6f9"/>
+          <path d="M205 340 L210 392 Q212 408 228 408 L255 408 Q270 406 266 392 L250 340 Z" fill="#f4f6f9"/>
+          <line x1="177" y1="396" x2="177" y2="408" stroke-width="3"/>
+          <line x1="232" y1="396" x2="232" y2="408" stroke-width="3"/>
+          <!-- arms (fur): shortened to match the shorter shirt -->
+          <g id="armL">
+            <path d="M128 285 Q112 312 120 328 Q128 340 142 334 Q150 312 156 295 Z" fill="#f4f6f9"/>
+          </g>
+          <g id="armR">
+            <path d="M272 285 Q290 312 282 328 Q274 340 260 334 Q252 312 246 295 Z" fill="#f4f6f9"/>
+          </g>
+          <!-- shirt: shortened at the bottom -->
+          <g id="bodyG">
+            <path d="M142 195 Q200 185 258 195 L282 290 L250 305 L252 340 Q200 352 148 340 L150 305 L118 290 Z" fill="#14161c"/>
+          </g>
+          <!-- head -->
+          <g id="headG">
+            <g id="lookG">
+              <path d="M118 140 Q112 82 148 66 L152 30 L182 62 Q200 58 218 62 L248 30 L252 66 Q288 82 282 140 Q300 160 282 182 Q262 214 200 214 Q138 214 118 182 Q100 160 118 140 Z" fill="#f4f6f9"/>
+              <!-- inner ears: pink, like the screenshot character -->
+              <path d="M158 62 L156 44 L174 62 Z" fill="#ffb6c1" stroke="none"/>
+              <path d="M242 62 L244 44 L226 62 Z" fill="#ffb6c1" stroke="none"/>
+            </g>
+          </g>
+        </g>
+        <!-- cheek fur shading -->
+        <path d="M122 170 Q132 192 156 200 M278 170 Q268 192 244 200" stroke="#c4ccd8" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <!-- sunglasses -->
+        <g id="glassesG">
+          <circle cx="163" cy="142" r="27" fill="#0d0f14" stroke="#2a3550" stroke-width="3"/>
+          <circle cx="237" cy="142" r="27" fill="#0d0f14" stroke="#2a3550" stroke-width="3"/>
+          <path d="M190 138 Q200 132 210 138" stroke="#0d0f14" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M136 138 L122 132 M264 138 L278 132" stroke="#0d0f14" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M148 130 Q156 122 168 124" stroke="#6f7f9c" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M222 130 Q230 122 242 124" stroke="#6f7f9c" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- nose & mouth -->
+        <path d="M192 176 Q200 172 208 176 Q204 184 200 185 Q196 184 192 176 Z" fill="#e9a3b0" stroke="#2a3550" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M200 185 L200 191 M200 191 Q192 198 184 192 M200 191 Q208 198 216 192" stroke="#2a3550" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <!-- shirt text: dox (Dextor's own name) -->
+        <text x="200" y="310" text-anchor="middle" font-family="Verdana, DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="40" fill="#ffffff">dox</text>
+        <!-- paw lines -->
+        <path d="M130 318 L130 325 M137 320 L137 327" stroke="#c4ccd8" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div>
 <script>
-  // BUILD 28 — moods. Python calls setMood("happy" | "angry" | "sad"
-  // | "neutral") and the cat's face changes to match how Dextor
-  // feels, like a human.
-  const MOOD_IMAGES = {neutral: "dextor-cat.png", happy: "dextor-cat-happy.png", angry: "dextor-cat-angry.png", sad: "dextor-cat-sad.png"};
+  // BUILD 28/29 — moods. Python calls setMood("happy" | "angry" |
+  // "sad" | "bored" | "sleepy" | "neutral") and the same drawn
+  // character changes how it moves and feels. No pictures anywhere.
   function setMood(mood) {
-    const src = MOOD_IMAGES[mood] || MOOD_IMAGES.neutral;
-    const img = document.getElementById("catImg");
-    if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
-    // BUILD 28: happy / excited / proud — the cat celebrates with a
-    // bigger bounce, like the cat in the video that pops up full of
-    // energy. Sad stays small and still.
-    if (img) img.classList.toggle("celebrate", mood === "happy" || mood === "excited" || mood === "proud");
+    const stage = document.getElementById("stage");
+    stage.classList.remove("mood-happy", "mood-angry", "mood-sad", "mood-bored", "mood-sleepy");
+    if (mood === "happy" || mood === "excited" || mood === "proud") stage.classList.add("mood-happy");
+    else if (mood === "angry") stage.classList.add("mood-angry");
+    else if (mood === "sad") stage.classList.add("mood-sad");
+    else if (mood === "bored") stage.classList.add("mood-bored");
+    else if (mood === "sleepy") stage.classList.add("mood-sleepy");
+  }
+  // Teleport pop: Python calls pop() right after moving the window.
+  function pop() {
+    const stage = document.getElementById("stage");
+    stage.classList.remove("pop");
+    void stage.offsetWidth;
+    stage.classList.add("pop");
+  }
+  // Wave: Python calls wave() when something good happens.
+  function wave() {
+    const stage = document.getElementById("stage");
+    stage.classList.remove("waving");
+    void stage.offsetWidth;
+    stage.classList.add("waving");
+    setTimeout(() => stage.classList.remove("waving"), 2000);
   }
   // Drag the cat anywhere: hold it and move it, it stays where you drop it.
-  let dragging = false, offX = 0, offY = 0;
+  let drag = null;
   document.addEventListener("mousedown", e => {
-    dragging = true;
-    offX = e.screenX - window.screenX;
-    offY = e.screenY - window.screenY;
+    drag = { x: e.screenX, y: e.screenY };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp, { once: true });
   });
-  document.addEventListener("mousemove", e => {
-    if (!dragging) return;
-    try { window.pywebview.api.move_cat(e.screenX - offX, e.screenY - offY); } catch (err) {}
-  });
-  document.addEventListener("mouseup", () => { dragging = false; });
+  function onMove(e) {
+    if (!drag) return;
+    const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) < 4) return;
+    drag = null;
+    document.removeEventListener("mousemove", onMove);
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.move_cat) {
+      window.pywebview.api.move_cat(e.screenX - 90, e.screenY - 90);
+    }
+  }
+  function onUp() { drag = null; document.removeEventListener("mousemove", onMove); }
 </script>
 </body>
 </html>
