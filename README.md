@@ -4,6 +4,65 @@
 
 Icon: **logo v2.5** — same as v2 (gold helmet, cyan TORVIS text, friendly eyes, dark navy, HUD rings, sound-wave, shield/lock for ethical security), just a small smile under TORVIS and a little more glow (`icon.png` 512x512, `icon.ico` 16–256px, made from `media-generation-torvis-logo-v2-5-0-b76ed8b8-fd1f-4cb7-a680-ea5083cf1e49.png`). v3 (wings/panels) was rejected — too much. Do NOT use v3. **Note: Faizan later said "nope" to the v2.5 logo too — the icon is UNDECIDED. Do not change icon.png/icon.ico until he picks a version.**
 
+## BUILD 23 — Dexter-style streamer copilot (2026-11-30)
+
+Faizan's choice: "watch its every single video, find every feature in it, and apply all that to our Jarvis" — Dexter @dexter.copilot, research in `DEXTER-RESEARCH-BUILD23.md`. On top of BUILD 21/22, all BUILD 21 fixes and the BUILD 22 gold + cyan HUD are untouched. Original equivalents only — no Dexter code, branding, or cat mascot copied.
+
+What was added (`jarvis_build23.py` + 11 new `stream_*` tools in `backend.py`):
+- **Wake + greeting:** "Wake up Torvis", time-of-day + "sir" (formal) or "boss" (casual), never both in one reply; replies 3-15 words, 1-2 sentences.
+- **Go-live macro:** OBS, scene, Twitch, Discord, Steam, Spotify, in that order — plan first, go live only after the user says confirm.
+- **News briefing:** followers, email, trending — only from data actually supplied, never invented numbers.
+- **Email:** draft only, never sends without confirm. **Discord:** server creation steps. **Overlay:** TORVIS gold + cyan spec, 1920x1080, countdown.
+- **Moderation:** live report, ban (two-step confirm + log), Twitch poll, giveaway suggestion at 0 viewers, lock screen (two-step confirm).
+- **Personality:** "I'm home" ritual, short teasing replies. Voice: neural TTS, male, calm — no voice cloned, no pitch/speed numbers invented (none were available in the research).
+
+## BUILD 25 — MINI MODE (2026-11-30)
+
+No full window. Run **`DEXTOR.exe mini`** (or double-click `dextor-mini.bat`) and you get only two small floating windows, always on top:
+- **The cat** — an original white cat (drawn in SVG, not the streamer's exact mascot — no copied image, no other creator's branding), bobbing, blinking, tail swaying. Every 8–15 seconds it glides to a new random spot on your screen, so it never stands still in one place. It never lands on the text box.
+- **The text box** — always visible in the bottom-right corner. Type, press Enter or SEND, Dextor answers in the same box and speaks it. Same brain, same memory, same tasks as the full window.
+- Close either window and it hides to the tray; tray Quit is the only exit. Run `DEXTOR.exe` with no argument for the full HUD window instead.
+
+## BUILD 24 — DEXTOR (2026-11-30)
+
+Renamed from TORVIS to **Dextor** (spelled with an 'o', as Faizan wrote it). Wake word is now "Dextor" / "Hey Dextor"; "Torvis" and "Jarvis" still work as legacy aliases. HUD wordmark is D.E.X.T.O.R., Settings must say **BUILD 24**, exe is **DEXTOR.exe**. Your settings and keys stay in %APPDATA%\NovaAgent\config.json — the rename does not move or lose them. All BUILD 23 streamer features and BUILD 21/22 fixes are unchanged.
+
+**Honest difference from Dexter in the videos — it does NOT look or sound exactly like him.** Dexter in the videos is a white cat mascot with a cyberpunk HUD and a specific calm, slightly robotic voice, in staged demo skits. Dextor keeps TORVIS's own gold + cyan HUD, no cat mascot, no copied voice. What matches the videos is the *features and the way he talks*: short replies (3–15 words), "sir" / "boss", a greeting + status, then an immediate on-screen action. The exact pitch and speed of Dexter's voice were never measured — transcripts cannot prove sound — so Dextor uses the same neural voice you already approved, not a clone.
+
+**Memory — yes, he can remember chats and tasks, on your PC only.** Chats are saved to %APPDATA%\NovaAgent\jarvis-chat-history.json (up to 200 turns; the last 12 go into his brain word-for-word, older ones collapse into a rolling summary). Tasks, facts and reminders are saved to jarvis-memory.json / jarvis-reminders.json in the same folder, auto-saved and reloaded every chat, and read out in the startup briefing. Ask "what were we working on?" and he answers from that saved history. Limits: it is local only, not synced to the cloud, and not word-for-word forever — beyond 200 turns, and beyond the last 12 in detail, only the summary survives. If that folder is deleted, the memory is gone.
+
+## How to test BUILD 24 (on your PC)
+
+1. Settings must say **BUILD 24**; all BUILD 21, 22 and 23 checks must still pass.
+2. Say "Dextor" — he answers. Say "Torvis" — he still answers, as a legacy alias.
+3. Say "Wake up Dextor" — short greeting + sir/boss, then status.
+
+1. Settings must say **BUILD 23**; all BUILD 21 and BUILD 22 checks must still pass.
+2. Say "Wake up Torvis" — reply is short, greeting + sir/boss, then status.
+3. Ask for the go-live plan — OBS, Twitch, Discord, Steam, Spotify in order; it must NOT go live until you say confirm.
+4. Ask for a news briefing with no data connected — it must say plainly "no data", never invent a follower count.
+5. Ask to ban a user or lock the screen — it must ask for confirm first, and log the ban when confirmed.
+
+**BUILD 23 update, 2026-11-30 — all 84 TikTok videos transcribed:** offline faster-whisper, 45.1 minutes audio, 84/84 downloaded and transcribed, 0 failed (`DEXTER-TRANSCRIPTS.md`, 114,323 bytes). 15 more features added from those transcripts: change stream title/category (invent a title on request), fix mic + stream health check, pin socials/chat rules on a timer, slow mode / timeouts / 15-word blacklist, play a specific song, end stream + recap, run a real giveaway, pull up a video/trailer/highlight, Telegram notify, move window / show camera / open Twitch channel, full 3-scene Leo design, trending games with viewer counts, Discord members + unread messages in the briefing, GeoGuessr, and "Activate Stream Mode" as one phrase. NOT built on purpose: face-scan medical diagnosis (#57, staged joke). Instagram's 24 clips are still unverified — sign-in wall, and they are reposts of the same TikTok material.
+
+## BUILD 22 — movie JARVIS gold + cyan HUD (2026-11-26)
+
+Faizan's choice: "Make it look like movie JARVIS — gold and cyan, futuristic HUD". Interface-only change on top of BUILD 21 — **all 8 BUILD 21 fixes are untouched** (fast answers, Roman Urdu pronunciation, task memory, startup briefing, clap/gestures/camera always on with NO toggle buttons, auto-stop speaking, real Whop/Gumroad API uploads, Text button moving above the open text box).
+
+What changed visually (`jarvis-hud.html` only, all element IDs / JS bridge names unchanged):
+- **Gold + cyan palette:** gold `#D4AF37` / `#FFD700` + cyan `#00E5FF` / `#00FFFF` range on a dark background — gold wordmark, gold panel headings, gold ON chips, gold SEND / Settings / Text buttons, cyan glass panels.
+- **Background:** deep-space gradient with gold light from the top and cyan glow behind the orb, gold + cyan drifting stars, a thin gold scanline sweeping down the screen, subtle gold grid, vignette.
+- **Arc-reactor orb:** bright gold-white core, cyan ring of light, gold outer glow; rings alternate gold and cyan; the scan arc is now bright gold (12s rotation). The orb is still the ONLY speaking feedback — no speaking strip above the text box.
+- **HUD panels:** glass top/bottom bars with gold frames, gold corner brackets around the central panel.
+- **Text button unchanged in behaviour:** floating bottom-left, text box hidden by default, button moves above the box when open and returns to bottom-left on close. No clap/gesture/camera toggle buttons re-added — indicators stay ON indicators only.
+
+## How to test BUILD 22 (on your PC)
+
+1. Open TORVIS — the HUD must be gold + cyan (gold T.O.R.V.I.S., gold rings, gold scan arc, cyan glow), not cyan-only.
+2. Settings must say **BUILD 22**; all 8 BUILD 21 checks in "How to test BUILD 21" must still pass.
+3. While TORVIS speaks, nothing appears above the text box — only the orb breathes faster/brighter.
+4. On startup there is NO text box — only the floating gold "Text" button bottom-left; click it, the box appears and the button moves above it.
+
 ## BUILD 21 — fast answers, clear pronunciation, remembers tasks, auto briefing, always on, auto-stop, Whop + Gumroad uploads, Text button fix (2026-11-24)
 
 Faizan's 8 complaints on the BUILD 20 exe, with the root cause found in the code for each:
