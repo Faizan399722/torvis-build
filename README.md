@@ -16,6 +16,10 @@ What was added (`jarvis_build23.py` + 11 new `stream_*` tools in `backend.py`):
 - **Moderation:** live report, ban (two-step confirm + log), Twitch poll, giveaway suggestion at 0 viewers, lock screen (two-step confirm).
 - **Personality:** "I'm home" ritual, short teasing replies. Voice: neural TTS, male, calm — no voice cloned, no pitch/speed numbers invented (none were available in the research).
 
+## BUILD 29 — FAIZAN'S OWN CHARACTER (2026-11-30)
+
+Faizan drew the character himself and sent the SVG — white cat, round black sunglasses, black shirt — and said it looks better than anything Muse built. Muse adjusted it only a little, exactly as he asked: the shirt and legs are shorter and stubbier, so the cat is compact like the one in his screenshot; the inner ears are pink like the screenshot; the shirt says **"dox"** (Dextor's own name, not Dexter's brand). The tail is exactly as Faizan drew it — not touched. No pictures anywhere: the character is drawn live as SVG in `dextor-cat.html`, no background, just the thing standing in front. It breathes, swishes its tail, bobs its head, looks around, pops into a new spot when it teleports, and waves when something good happens. The moods from BUILD 28 still work on the same character — happy bounces and waves, angry shakes with a red glow, sad droops and slows down — all done with CSS on the one drawing, no face pictures.
+
 ## BUILD 28 — DEXTOR FEELS THINGS, LIKE A HUMAN (2026-11-30)
 
 Faizan watched the TikTok video https://www.tiktok.com/@dexter.copilot/video/7713348422207606029 ("I have a cat living on a screen" — Dexter: "I'm the one who can leak your Tinder to your girlfriend... so chop chop") and asked for the same feelings. What the video shows: the cat sits in the middle of the desktop, then pops up standing somewhere else, then sits tiny at the bottom of the stream design — it teleports AND changes size, never glides.
@@ -26,7 +30,7 @@ Faizan watched the TikTok video https://www.tiktok.com/@dexter.copilot/video/771
 - **Proud:** when Faizan achieves something ("I did it, I passed!") — Dextor is proud of him.
 - **Bored:** nothing happens for 5 minutes — Dextor gets bored, wanders to a new spot and says so.
 - **Sleepy:** late at night (11pm–6am) — Dextor gets sleepy and yawns.
-- **Feelings change the body:** happy = bigger + bouncing celebration, sad = smaller and slow, angry = sharp, bored = teleports a lot, sleepy = barely moves. Four faces: dextor-cat.png / dextor-cat-happy.png / dextor-cat-angry.png / dextor-cat-sad.png (same original white cat with the gold collar — no "dex" shirt, no copied mascot).
+- **Feelings change the body:** happy = bigger + bouncing celebration, sad = smaller and slow, angry = sharp, bored = teleports a lot, sleepy = barely moves. The moods are done with CSS on the one drawn character (BUILD 29) — no picture faces any more; the four cat PNGs from the first BUILD 28 draft were deleted.
 
 ## BUILD 27 — THE CAT, FIXED THE WAY FAIZAN ASKED (2026-11-30)
 
