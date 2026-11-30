@@ -164,19 +164,18 @@ class ChatHistoryStore:
         return None
 
     def what_were_we_working_on(self):
-        """What JARVIS says on startup / when asked 'what were we
-        working on?' — no re-explaining needed from the user."""
+        """What DEXTOR says when asked 'what were we working on?' —
+        ONE short line, the topic of the last user turn only.
+        BUILD 24 fix (Faizan, 2026-11-30): the old version quoted the
+        full last user message, the full reply, AND the whole rolling
+        summary, so the startup briefing re-read old questions again
+        and again instead of reminding him of what is due. Never
+        quote old chat lines here — the summary stays in the brain's
+        prompt, it is not spoken."""
         last_user = self.last_user_turn()
         if last_user is None:
             return "We haven't talked yet, Sir — a fresh start."
-        last_ai = self.last_assistant_turn()
-        reply = b14.first_sentence(last_ai.get("text") or "") if last_ai else ""
-        out = f"Last we were working on: {last_user.get('text')}"
-        if reply:
-            out += f" — I replied: {reply}"
-        if self.summary:
-            out += f" {self.summary}"
-        return out
+        return f"Last we were working on: {_topic_of(last_user.get('text') or '')}."
 
     def as_prompt_lines(self):
         """History as system-prompt lines: rolling summary + recent turns."""
