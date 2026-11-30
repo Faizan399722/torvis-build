@@ -37,11 +37,33 @@
   </div>
 <script>
   const $ = id => document.getElementById(id);
+  // BUILD 27 — voice: the old code spoke with whatever voice the
+  // browser picked by default, which sounded bad. Now it picks a
+  // calm male natural voice (Guy / Christopher / Ryan Online first),
+  // slower and lower — the closest match to the calm voice in the
+  // videos. An exact copy of that voice is not possible (no voice
+  // clone); this is the closest matching voice, slowed and lowered.
+  const VOICE_PREFS = ["Microsoft Guy Online (Natural)", "Microsoft Christopher Online (Natural)", "Microsoft Ryan Online (Natural)", "Microsoft Guy Online", "Microsoft Christopher Online", "Microsoft Ryan Online", "Google UK English Male", "Microsoft David"];
+  function pickVoice() {
+    try {
+      const vs = speechSynthesis.getVoices();
+      for (const p of VOICE_PREFS) {
+        const v = vs.find(v => (v.name || "").toLowerCase().includes(p.toLowerCase()));
+        if (v) return v;
+      }
+      return vs.find(v => /^en/i.test(v.lang || "") && /natural|online|neural/i.test(v.name || "")) ||
+             vs.find(v => /^en/i.test(v.lang || "")) || null;
+    } catch (e) { return null; }
+  }
   function speak(text) {
     try {
       if ("speechSynthesis" in window) {
         speechSynthesis.cancel();
-        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.9; u.pitch = 0.9; u.volume = 1;
+        const v = pickVoice();
+        if (v) u.voice = v;
+        speechSynthesis.speak(u);
       }
     } catch (e) {}
   }
