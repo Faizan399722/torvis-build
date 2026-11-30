@@ -20,15 +20,31 @@
     animation: bob 3s ease-in-out infinite; cursor: grab; -webkit-user-drag: none; }
   .cat:active { cursor: grabbing; }
   @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  /* BUILD 28: celebrating — a bigger, bouncier hop when Dextor is happy. */
+  @keyframes celebrate { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-22px) scale(1.06); } 60% { transform: translateY(0) scale(0.98); } }
+  .cat.celebrate { animation: celebrate 0.9s ease-in-out infinite; }
   .name { position: absolute; bottom: 4px; width: 100%; text-align: center;
     font: 700 12px 'Segoe UI', Arial, sans-serif; letter-spacing: .35em;
     color: #FFD700; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
 </style>
 </head>
 <body>
-  <img class="cat" src="dextor-cat.png" alt="Dextor the cat" draggable="false">
+  <img id="catImg" class="cat" src="dextor-cat.png" alt="Dextor the cat" draggable="false">
   <div class="name">DEXTOR</div>
 <script>
+  // BUILD 28 — moods. Python calls setMood("happy" | "angry" | "sad"
+  // | "neutral") and the cat's face changes to match how Dextor
+  // feels, like a human.
+  const MOOD_IMAGES = {neutral: "dextor-cat.png", happy: "dextor-cat-happy.png", angry: "dextor-cat-angry.png", sad: "dextor-cat-sad.png"};
+  function setMood(mood) {
+    const src = MOOD_IMAGES[mood] || MOOD_IMAGES.neutral;
+    const img = document.getElementById("catImg");
+    if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+    // BUILD 28: happy / excited / proud — the cat celebrates with a
+    // bigger bounce, like the cat in the video that pops up full of
+    // energy. Sad stays small and still.
+    if (img) img.classList.toggle("celebrate", mood === "happy" || mood === "excited" || mood === "proud");
+  }
   // Drag the cat anywhere: hold it and move it, it stays where you drop it.
   let dragging = false, offX = 0, offY = 0;
   document.addEventListener("mousedown", e => {
