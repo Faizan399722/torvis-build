@@ -16,6 +16,10 @@ What was added (`jarvis_build23.py` + 11 new `stream_*` tools in `backend.py`):
 - **Moderation:** live report, ban (two-step confirm + log), Twitch poll, giveaway suggestion at 0 viewers, lock screen (two-step confirm).
 - **Personality:** "I'm home" ritual, short teasing replies. Voice: neural TTS, male, calm — no voice cloned, no pitch/speed numbers invented (none were available in the research).
 
+## BUILD 26 — MINI IS THE DEFAULT (2026-11-30)
+
+A plain double-click of `DEXTOR.exe` used to open the full HUD window. Faizan does not want that interface any more, so from BUILD 26 the default is mini: **double-click `DEXTOR.exe` and you get ONLY the floating cat + the text box**, nothing else. The full HUD opens only with `DEXTOR.exe full`. Also fixed: the window title bar said "J.A.R.V.I.S." and the HUD footer said "TORVIS NATIVE" — both now say DEXTOR.
+
 ## BUILD 25 — MINI MODE (2026-11-30)
 
 No full window. Run **`DEXTOR.exe mini`** (or double-click `dextor-mini.bat`) and you get only two small floating windows, always on top:
