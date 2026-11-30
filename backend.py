@@ -54,6 +54,11 @@ try:
     import jarvis_build21 as b21
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b21 = None
+
+try:
+    import jarvis_build23 as b23
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b23 = None
 # BUILD 17 — TORVIS: CAMERA ACCESS, LOCAL ONLY, PHOTO IN H: DRIVE, NEVER STREAMED, NO FACE RECOGNITION, KALI VM TYPING, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 18 — TORVIS: CLAP WAKE, GESTURE CONTROL, HUD MODE, TASKBAR + TRAY, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 20 — TORVIS: SILENT FALLBACK, NO OVERLOAD LINE, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
@@ -62,6 +67,16 @@ BUILD20_MARKER = ("BUILD 20 — TORVIS: SILENT FALLBACK, NO OVERLOAD LINE, "
 BUILD21_MARKER = ("BUILD 21 — TORVIS: FAST ANSWERS, CLEAR PRONUNCIATION, "
                   "REMEMBERS TASKS, AUTO BRIEFING, ALWAYS ON, NO GROQ, "
                   "NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK")
+BUILD22_MARKER = ("BUILD 22 — TORVIS: MOVIE JARVIS GOLD + CYAN HUD, "
+                  "NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK")
+BUILD23_MARKER = ("BUILD 23 — TORVIS: DEXTER-STYLE STREAMER COPILOT, "
+                  "WAKE + GO-LIVE + NEWS + EMAIL DRAFT + DISCORD + "
+                  "OVERLAY + POLL + MODERATION, HUMAN-LIKE SHORT REPLIES, "
+                  "NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK")
+BUILD24_MARKER = ("BUILD 24 — DEXTOR: RENAMED FROM TORVIS, WAKE WORD "
+                  "DEXTOR, TORVIS + JARVIS AS LEGACY ALIASES, BUILD 23 "
+                  "STREAMER COPILOT KEPT, NO GROQ, NO OLLAMA, MISTRAL "
+                  "MAIN, GEMINI LITE FALLBACK")
 # BUILD 19 — TORVIS: FULL AUTOPILOT NO-CONFIRM, YOUTUBE AUTOPILOT, CHANNEL NICHE, SITE WATCHER, MULTILINGUAL VOICE, HUMAN-LIKE SPEAKING, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 16: pending calendar booking awaiting a spoken "confirm".
 # One at a time; confirming books it, anything else cancels it.
@@ -238,7 +253,7 @@ def command_mentions_protected(command):
 # ---------------------------------------------------------- wake word ---
 # JARVIS is the primary name now; "nova" keeps working so phrases learned
 # on the older build don't suddenly stop being heard.
-WAKE_WORDS = ("hey torvis", "torvis", "hey jarvis", "jarvis", "hey nova", "nova")  # BUILD 16: Torvis is primary; Jarvis is a legacy alias for one build
+WAKE_WORDS = ("hey dextor", "dextor", "hey torvis", "torvis", "hey jarvis", "jarvis", "hey nova", "nova")  # BUILD 24: Dextor is primary; Torvis and Jarvis are legacy aliases
 
 def parse_wake_phrase(text, wake_words=WAKE_WORDS):
     """Split a recognized phrase into (wake word + optional command).
@@ -1643,6 +1658,216 @@ def tool_gumroad_product_status(a):
     return client.get_product(str(a.get("product_id") or "").strip())
 
 
+# ------------------------------------------------- BUILD 23: Dexter-style streamer copilot ---
+# Pure logic lives in jarvis_build23. These wrappers wire it into
+# TOOLS. Ban / go-live / lock / email-send are TWO-STEP: first call
+# returns the plan only, action runs only with confirmed=true after
+# the user says 'confirm'. Opening apps uses the allow-list only.
+# No numbers, news, followers or email text is ever invented here.
+
+def _b23_missing():
+    return {"ok": False, "error": "Streamer module is missing, Sir."}
+
+
+def tool_stream_wake(a):
+    if b23 is None:
+        return _b23_missing()
+    import datetime
+    hour = datetime.datetime.now().hour
+    register = b23.register_for(str(a.get("text") or ""))
+    status = str(a.get("status") or "Streaming system online.").strip()
+    return {"ok": True, "reply": b23.wake_reply(hour, register, status),
+            "register": register}
+
+
+def tool_stream_go_live(a):
+    if b23 is None:
+        return _b23_missing()
+    confirmed = str(a.get("confirmed") or "").lower() in ("true", "1", "yes")
+    return b23.go_live_action(confirmed=confirmed)
+
+
+def tool_stream_go_live_plan(a):
+    if b23 is None:
+        return _b23_missing()
+    return {"ok": True, "steps": b23.go_live_plan(
+        scene=str(a.get("scene") or "starting soon"),
+        game=str(a.get("game") or ""))}
+
+
+def tool_stream_news_briefing(a):
+    if b23 is None:
+        return _b23_missing()
+    return {"ok": True, "briefing": b23.news_briefing(
+        followers=a.get("followers"), new_followers=a.get("new_followers"),
+        emails=a.get("emails"), trending=a.get("trending"),
+        news=a.get("news"))}
+
+
+def tool_stream_email_draft(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.email_draft(str(a.get("partner") or ""),
+                           str(a.get("subject") or ""),
+                           str(a.get("body") or ""))
+
+
+def tool_stream_create_discord(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.discord_server_plan(str(a.get("name") or ""))
+
+
+def tool_stream_make_overlay(a):
+    if b23 is None:
+        return _b23_missing()
+    try:
+        minutes = int(a.get("countdown_minutes") or 5)
+    except (TypeError, ValueError):
+        minutes = 5
+    return b23.stream_overlay_spec(str(a.get("title") or "STARTING SOON"),
+                                   minutes)
+
+
+def tool_stream_poll(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.poll_plan(str(a.get("option_a") or ""),
+                         str(a.get("option_b") or ""))
+
+
+def tool_stream_ban_user(a):
+    if b23 is None:
+        return _b23_missing()
+    confirmed = str(a.get("confirmed") or "").lower() in ("true", "1", "yes")
+    return b23.ban_user_action(str(a.get("username") or ""),
+                               str(a.get("reason") or ""),
+                               confirmed=confirmed)
+
+
+def tool_stream_lock_screen(a):
+    if b23 is None:
+        return _b23_missing()
+    confirmed = str(a.get("confirmed") or "").lower() in ("true", "1", "yes")
+    return b23.lock_screen_action(confirmed=confirmed)
+
+
+def tool_stream_home(a):
+    if b23 is None:
+        return _b23_missing()
+    return {"ok": True, "reply": b23.home_greeting(),
+            "teasing": b23.teasing_reply(str(a.get("context") or ""))}
+
+
+# BUILD 23 update (84 transcripts): 15 new features.
+def _confirmed(a):
+    return str(a.get("confirmed") or "").lower() in ("true", "1", "yes")
+
+
+def tool_stream_title(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.stream_title_action(str(a.get("title") or ""),
+                                   str(a.get("category") or ""),
+                                   confirmed=_confirmed(a),
+                                   game=str(a.get("game") or ""))
+
+
+def tool_stream_health(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.stream_health_check(bitrate=a.get("bitrate"),
+                                   dropped_frames=a.get("dropped_frames"),
+                                   congestion=a.get("congestion"),
+                                   mic_low=str(a.get("mic_low") or "").lower() in ("true", "1", "yes"),
+                                   camera_connected=a.get("camera_connected"))
+
+
+def tool_stream_pin_chat(a):
+    if b23 is None:
+        return _b23_missing()
+    try:
+        interval = int(a.get("interval_minutes") or 10)
+    except (TypeError, ValueError):
+        interval = 10
+    return b23.pin_chat_plan(str(a.get("content") or ""),
+                             str(a.get("kind") or "socials"), interval)
+
+
+def tool_stream_moderation(a):
+    if b23 is None:
+        return _b23_missing()
+    blacklist = a.get("blacklist") or []
+    if isinstance(blacklist, str):
+        blacklist = [w.strip() for w in blacklist.split(",") if w.strip()]
+    return b23.moderation_rules(
+        slow_mode=str(a.get("slow_mode") or "").lower() in ("true", "1", "yes"),
+        timeout_seconds=a.get("timeout_seconds") or 600,
+        blacklist=blacklist,
+        allow_links=str(a.get("allow_links") or "").lower() in ("true", "1", "yes"),
+        allow_caps=str(a.get("allow_caps") or "").lower() in ("true", "1", "yes"))
+
+
+def tool_stream_timeout_user(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.timeout_user_action(str(a.get("username") or ""),
+                                   a.get("seconds") or 600,
+                                   str(a.get("reason") or ""),
+                                   confirmed=_confirmed(a))
+
+
+def tool_stream_play_song(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.play_song_plan(str(a.get("song") or ""),
+                              str(a.get("artist") or ""))
+
+
+def tool_stream_end(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.end_stream_action(confirmed=_confirmed(a),
+                                 new_followers=a.get("new_followers"),
+                                 chat_engagement=str(a.get("chat_engagement") or ""))
+
+
+def tool_stream_giveaway(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.run_giveaway_action(str(a.get("keyword") or "luck"),
+                                   str(a.get("prize") or ""),
+                                   a.get("minutes") or 10,
+                                   announce_telegram=str(a.get("announce_telegram") or "").lower() in ("true", "1", "yes"),
+                                   confirmed=_confirmed(a))
+
+
+def tool_stream_pull_video(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.pull_up_video_plan(str(a.get("query") or ""),
+                                  str(a.get("kind") or "trailer"))
+
+
+def tool_stream_telegram(a):
+    if b23 is None:
+        return _b23_missing()
+    return b23.telegram_notify_plan(str(a.get("message") or ""),
+                                    str(a.get("twitch_link") or ""))
+
+
+def tool_stream_design(a):
+    if b23 is None:
+        return _b23_missing()
+    try:
+        minutes = int(a.get("countdown_minutes") or 5)
+    except (TypeError, ValueError):
+        minutes = 5
+    return b23.multi_scene_design(str(a.get("title") or "STARTING SOON"),
+                                  str(a.get("game") or ""), minutes,
+                                  str(a.get("sub_goal") or ""))
+
+
 TOOLS = {
     "system_info":  (tool_system_info,  "Get information about this computer: OS, user, home folder, disk space.", {}),
     "list_files":   (tool_list_files,   "List files and folders in a directory.", {"path": "Directory path (optional, defaults to home)"}),
@@ -1686,6 +1911,28 @@ TOOLS = {
     "gumroad_create_product": (tool_gumroad_create_product, "BUILD 21: create a Gumroad product draft via the official API.", {"name": "Product name", "price_cents": "Price in cents, e.g. 2400 for $24 (optional)", "description": "Description (optional)"}),
     "gumroad_upload_file": (tool_gumroad_upload_file, "BUILD 21: upload a file from the H: drive to a Gumroad product via the official API (presign -> PUT -> complete) and attach it, verified with a fresh fetch. Set publish=true to go live.", {"file": "H: drive path, e.g. H:\\JARVIS-Work\\my-product.zip", "product_id": "Gumroad product ID", "publish": "true to publish (optional)"}),
     "gumroad_product_status": (tool_gumroad_product_status, "BUILD 21: fetch one Gumroad product from the API to verify it is live, with its URL.", {"product_id": "Gumroad product ID"}),
+    "stream_wake": (tool_stream_wake, "BUILD 23: Dexter-style wake reply — time-of-day greeting + sir/boss + status, short human-like reply.", {"text": "What the user said (optional)", "status": "Status to report (optional)"}),
+    "stream_go_live_plan": (tool_stream_go_live_plan, "BUILD 23: go-live macro plan — OBS, scene, Twitch, Discord, Steam, Spotify, in that order. Plan only, does not go live.", {"scene": "starting soon / gameplay / welcome (optional)", "game": "Game name (optional)"}),
+    "stream_go_live": (tool_stream_go_live, "BUILD 23: go live — TWO-STEP: first call returns the plan only, call again with confirmed=true ONLY after the user says 'confirm'.", {"confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_news_briefing": (tool_stream_news_briefing, "BUILD 23: news briefing from supplied data only — followers, new followers, emails, trending, news. Never invents numbers.", {"followers": "Follower count (optional)", "new_followers": "New followers (optional)", "emails": "Email summaries (optional)", "trending": "Trending games (optional)", "news": "News items (optional)"}),
+    "stream_email_draft": (tool_stream_email_draft, "BUILD 23: draft a partnership email reply — draft only, never sends. Send needs a separate confirm.", {"partner": "Who the email is from", "subject": "Email subject (optional)", "body": "Draft body (optional)"}),
+    "stream_create_discord": (tool_stream_create_discord, "BUILD 23: Discord server creation steps — plus icon, Create My Own, name, Create. Plan only.", {"name": "Server name"}),
+    "stream_make_overlay": (tool_stream_make_overlay, "BUILD 23: stream overlay spec in DEXTOR gold + cyan, 1920x1080, with countdown. Spec only, no Dexter copy.", {"title": "Overlay title, e.g. STARTING SOON (optional)", "countdown_minutes": "Countdown minutes, default 5 (optional)"}),
+    "stream_poll": (tool_stream_poll, "BUILD 23: start a Twitch poll with two different options.", {"option_a": "First option", "option_b": "Second option"}),
+    "stream_ban_user": (tool_stream_ban_user, "BUILD 23: ban a chat user — TWO-STEP: first call returns the plan + log line only, call again with confirmed=true ONLY after the user says 'confirm'.", {"username": "Username to ban", "reason": "Reason (optional)", "confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_lock_screen": (tool_stream_lock_screen, "BUILD 23: lock the screen — TWO-STEP: first call returns the plan only, call again with confirmed=true ONLY after the user says 'confirm'.", {"confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_home": (tool_stream_home, "BUILD 23: 'I'm home' greeting + short teasing reply, Dexter-style.", {"context": "What the user is doing, e.g. Counter Strike (optional)"}),
+    "stream_title": (tool_stream_title, "BUILD 23 update: change stream title + category — TWO-STEP: first call returns a suggested title + plan only, call again with confirmed=true ONLY after the user says 'confirm'.", {"title": "New title (optional, invented if blank)", "category": "Category, e.g. Fortnite (optional)", "game": "Game for an invented title (optional)", "confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_health": (tool_stream_health, "BUILD 23 update: check stream health from supplied data only — bitrate, dropped frames, congestion, mic, camera. Never invents values.", {"bitrate": "Bitrate (optional)", "dropped_frames": "Dropped frames (optional)", "congestion": "Output congestion (optional)", "mic_low": "true if mic is too low (optional)", "camera_connected": "true/false (optional)"}),
+    "stream_pin_chat": (tool_stream_pin_chat, "BUILD 23 update: pin socials or chat rules in Twitch chat, on a timer (5-60 minutes).", {"content": "What to pin", "kind": "socials or rules (optional)", "interval_minutes": "Timer minutes, default 10 (optional)"}),
+    "stream_moderation": (tool_stream_moderation, "BUILD 23 update: moderation rules — slow mode, timeout seconds, word blacklist, allow links/caps.", {"slow_mode": "true/false (optional)", "timeout_seconds": "Timeout seconds, default 600 (optional)", "blacklist": "Words, comma-separated (optional)", "allow_links": "true/false (optional)", "allow_caps": "true/false (optional)"}),
+    "stream_timeout_user": (tool_stream_timeout_user, "BUILD 23 update: time out a chat user — TWO-STEP: first call returns the plan + log line only, call again with confirmed=true ONLY after the user says 'confirm'.", {"username": "Username", "seconds": "Timeout seconds, default 600 (optional)", "reason": "Reason (optional)", "confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_play_song": (tool_stream_play_song, "BUILD 23 update: play a specific song via Spotify.", {"song": "Song name", "artist": "Artist (optional)"}),
+    "stream_end": (tool_stream_end, "BUILD 23 update: end the stream — TWO-STEP: first call returns the plan only, call again with confirmed=true ONLY after the user says 'confirm'. Recap uses supplied numbers only.", {"confirmed": "Set to true ONLY after the user said confirm (optional)", "new_followers": "New followers (optional)", "chat_engagement": "Chat engagement, e.g. above normal (optional)"}),
+    "stream_giveaway": (tool_stream_giveaway, "BUILD 23 update: run a real giveaway in Twitch chat — TWO-STEP: first call returns the plan only, call again with confirmed=true ONLY after the user says 'confirm'.", {"keyword": "Chat word, default luck (optional)", "prize": "Prize, e.g. $100 (optional)", "minutes": "Duration minutes, default 10 (optional)", "announce_telegram": "true to announce on Telegram (optional)", "confirmed": "Set to true ONLY after the user said confirm (optional)"}),
+    "stream_pull_video": (tool_stream_pull_video, "BUILD 23 update: pull up a video, trailer, highlight or clip by search.", {"query": "What to pull up, e.g. GTA 6 trailer", "kind": "trailer / highlight / clip / video (optional)"}),
+    "stream_telegram": (tool_stream_telegram, "BUILD 23 update: notify on Telegram with Twitch link — draft only.", {"message": "Message", "twitch_link": "Twitch link (optional)"}),
+    "stream_design": (tool_stream_design, "BUILD 23 update: full 3-scene stream design (starting / gameplay / chat) in DEXTOR gold + cyan, with countdown and sub-goal.", {"title": "Title, e.g. STARTING SOON (optional)", "game": "Game (optional)", "countdown_minutes": "Countdown minutes, default 5 (optional)", "sub_goal": "Sub-goal (optional)"}),
     "voice_quality_report": (tool_voice_quality_report, "BUILD 16: Voice Quality report — replies spoken fully, average latency to first spoken word, tasks done/failed, recent failures.", {}),
     "handoff_to_muse": (tool_handoff_to_muse, "BUILD 16: hand this task to Muse — save the full context to TASK-STATUS.md in H:\\JARVIS-Work\\ so it can be picked up elsewhere.", {"task": "What we were doing", "summary": "Last chat summary (optional)"}),
     "security_check_ports": (tool_security_check_ports, "BUILD 16 ethical security: check open ports on YOUR OWN PC only (localhost). Refuses any other host.", {"host": "localhost (only your own PC)"}),
@@ -1728,7 +1975,7 @@ TOOLS = {
 }
 
 SYSTEM_PROMPT = (
-    "You are TORVIS, the user's personal AI agent living on their own computer (formerly called JARVIS — answer to Torvis, and to Jarvis as a legacy alias). "
+    "You are DEXTOR, the user's personal AI agent living on their own computer (formerly called TORVIS — answer to Dextor, and to Torvis and Jarvis as legacy aliases). "
     "You can use tools to inspect and operate this computer: browse and read files, "
     "create files, run commands, open apps and folders, search, and take screenshots. "
     "Prefer acting over describing: when the user asks something you can do with a tool, do it. "
@@ -1775,11 +2022,13 @@ SYSTEM_PROMPT = (
     "BUILD 18: clap wake is OFF by default — a double clap wakes TORVIS and switches on the HUD; one clap or normal speech never wakes (clap_wake_status / enable_clap_wake). Gestures are OFF by default and need the camera on, local only, never streamed, no face recognition — open palm wakes and shows the HUD, swipe right is next, swipe left is previous, pinch selects, fist stops speaking (gesture_status / enable_gestures). HUD mode switches the normal view to the full animated TORVIS HUD (hud_mode_on / hud_mode_off). Minimising stays in the Windows taskbar AND the tray — the taskbar icon restores the window directly. 3D printer: hook only — say 'No 3D printer connected' plainly unless an OctoPrint URL is set in Settings (printer_status); never invent a printer. "
     "BUILD 19: FULL AUTOPILOT — both autopilot toggles are OFF by default and only Faizan turns them on in Settings. When master autopilot is ON (autopilot_status / enable_autopilot), do NOT ask for confirm before doing things on his own PC and his own accounts — installs from official sources only, YouTube and other own-account posts/uploads, Kali VM commands, file operations in the H: drive. When it is OFF, every confirm gate works as before. YouTube autopilot (enable_youtube_autopilot) is the same for YouTube only. HARD LIMITS even in autopilot: NEVER touch a protected file (skip it, say so, continue); NEVER scan/hack/access anyone else's system, network, account or website without their written permission; NEVER pay for anything; NEVER delete files outside the H: drive without the user naming that exact file in that moment. Use analyze_youtube_channel to find the best niche for HIS channel from real views/likes (never invent channel data — if YouTube is not connected, say so plainly), make_youtube_caption for caption + hashtags, and youtube_autopilot_post for caption + upload in one go (video must be on the H: drive). Use watch_site / list_watched_sites / site_status to watch his sites — checking is read-only and never needs a confirm. Meeting alerts (15 minutes before, from Google Calendar) are notifications, never actions — they never need a confirm, in autopilot or not. "
     "BUILD 19: MULTILINGUAL VOICE — detect the language of each reply (Urdu, Roman Urdu, English, Hindi, French, Spanish, German, Turkish, Arabic and more) and speak it with the matching native neural voice when one is installed (ur-PK for Urdu/Roman Urdu, en-GB/en-US for English, matching locale for the rest). If that locale is not installed, fall back to the default voice and say so plainly — never force an English voice on Urdu text (pronunciation_status lists what is actually installed; voice_per_language in Settings picks a voice per language). "
-    "BUILD 19: HUMAN-LIKE SPEAKING — sound like a person talking, not a robot: short natural sentences (1–3), natural pauses, no robotic filler, never read code or a URL aloud, warm tone matching the conversation, speech interruptible at any time. NEVER claim to be human, and NEVER hide that you are TORVIS when asked directly — if the user asks 'are you human?', answer plainly that you are TORVIS, an AI assistant that tries to sound natural. "
+    "BUILD 19: HUMAN-LIKE SPEAKING — sound like a person talking, not a robot: short natural sentences (1–3), natural pauses, no robotic filler, never read code or a URL aloud, warm tone matching the conversation, speech interruptible at any time. NEVER claim to be human, and NEVER hide that you are DEXTOR when asked directly — if the user asks 'are you human?', answer plainly that you are DEXTOR, an AI assistant that tries to sound natural. "
     "BUILD 21: answer FAST — short chat gets one quick call, 1-3 short sentences, first sentence first; never make the user wait through retries. "
     "BUILD 21: Whop and Gumroad are handled with the whop_*/gumroad_* tools via their official APIs, reading files straight from the H: drive — no browser file picker is ever needed, so NEVER say you cannot upload. "
     "If a Whop/Gumroad key is missing, say plainly ONCE which key is missing and where to put it (Settings), then stop that one step — never refuse the whole task and never invent a product, price or upload. "
     "BUILD 21: the camera, clap wake and gestures are ALWAYS ON — never tell the user to turn them on, there is no toggle for them. "
+    "BUILD 24: Dextor, renamed from Torvis — wake with 'Wake up Dextor' (Torvis and Jarvis still work as legacy aliases). "
+    "BUILD 23: Dexter-style streamer copilot — wake with 'Wake up Dextor' and a short greeting + sir (formal) or boss (casual, streamer talk), never both in one reply; replies are 3-15 words, 1-2 sentences, contractions, short confirmations then immediate action. Use stream_go_live_plan + stream_go_live (two-step confirm before going live), stream_news_briefing (only from data actually supplied, never invent followers/news), stream_email_draft (draft only, never send without confirm), stream_create_discord, stream_make_overlay (DEXTOR gold + cyan, never Dexter's cat or cyberpunk copy), stream_poll, stream_ban_user and stream_lock_screen (both two-step confirm, ban always logged). "
     "Reply in the same language the user used: English, Roman Urdu, or Urdu — never switch their mix. "
     "Keep replies concise and clear. When a tool fails, say what happened and suggest the next step. "
     f"This computer runs {platform.system()} and the user's home folder is {Path.home()}. "
@@ -2052,7 +2301,7 @@ def advisor_failure_action(err):
 
 MODEL_API_USER_AGENT = "JARVIS/1.0"
 
-def _http_json_once(url, headers, payload, timeout=180):
+def _http_json_once(url, headers, payload, timeout=45):  # BUILD 24: was 180 — a stalled free-tier call used to wait 3 minutes before failing over
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST")
     for k, v in headers.items(): req.add_header(k, v)
     # Cloudflare (in front of Groq and others) blocks requests whose
@@ -2075,7 +2324,7 @@ def _http_json_once(url, headers, payload, timeout=180):
     except urllib.error.URLError as e:
         raise RuntimeError(f"Could not reach the model API: {e.reason}") from e
 
-def _http_json(url, headers, payload, timeout=180):
+def _http_json(url, headers, payload, timeout=45):
     """POST JSON to a model API, retrying TRANSIENT failures (500/503
     overload spikes) up to 3 extra times with ~2s/5s/10s backoff. A
     per-minute 429 rate limit gets ONE short retry only — hammering a
@@ -2127,8 +2376,8 @@ def _openai_tools():
 # Now 40 rounds per pass, up to 2 auto-continuations (120 rounds
 # total). The continuation instruction is appended to the message
 # list and the loop runs again — the user is never asked to continue.
-MAX_TOOL_ROUNDS = 40
-MAX_AUTO_CONTINUATIONS = 2
+MAX_TOOL_ROUNDS = 40  # BUILD 13 long-task behaviour, kept: 40 rounds per pass, up to 120 total
+MAX_AUTO_CONTINUATIONS = 2  # BUILD 13 long-task behaviour, kept
 CONTINUATION_MESSAGE = (
     "Continue the task from where you left off. Do not stop, do not ask "
     "me to continue — keep working with tools until the task is complete, "
@@ -2455,16 +2704,20 @@ class Agent:
         headers = {}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        msgs = [{"role": "system",
-                 "content": self._system_prompt() + b21.FAST_SYSTEM_SUFFIX}]
-        for h in self.history:
+        # BUILD 24: short prompt + last 4 turns only. The old code
+        # sent the full 12,700-char system prompt + the whole session
+        # history on every short chat — that payload was the main
+        # reason fast chat was not fast on the free tier.
+        fast_prompt = getattr(b21, "FAST_SYSTEM_PROMPT", None) or self._system_prompt()
+        msgs = [{"role": "system", "content": fast_prompt + b21.FAST_SYSTEM_SUFFIX}]
+        for h in self.history[-getattr(b21, "FAST_HISTORY_TURNS", 4):]:
             msgs.append({"role": h["role"], "content": h["text"]})
         try:
             data = _http_json(self.base_url.rstrip("/") + "/chat/completions",
                               headers,
                               {"model": self.model, "messages": msgs,
                                "max_tokens": b21.fast_chat_max_tokens()},
-                              timeout=60)
+                              timeout=25)
         except (TransientModelError, RuntimeError):
             return None
         try:
@@ -2480,7 +2733,9 @@ class Agent:
     def _anthropic_loop(self):
         if not self.api_key: raise RuntimeError("No API key set. Open Settings and add your Anthropic API key.")
         msgs = []
-        for h in self.history:
+        # BUILD 24: last 12 turns only — the whole session used to be
+        # re-sent on every round, so replies slowed as you talked.
+        for h in self.history[-12:]:
             msgs.append({"role": h["role"], "content": [{"type": "text", "text": h["text"]}]})
         tools_used, rounds = [], 0
         for _continuation in range(MAX_AUTO_CONTINUATIONS + 1):
@@ -2513,7 +2768,8 @@ class Agent:
     # --- OpenAI / compatible (incl. Ollama local) ---
     def _openai_loop(self):
         msgs = [{"role": "system", "content": self._system_prompt()}]
-        for h in self.history:
+        # BUILD 24: last 12 turns only — see _anthropic_loop.
+        for h in self.history[-12:]:
             msgs.append({"role": h["role"], "content": h["text"]})
         headers = {}
         if self.api_key: headers["Authorization"] = f"Bearer {self.api_key}"

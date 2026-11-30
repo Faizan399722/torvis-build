@@ -1,4 +1,4 @@
-"""TORVIS — native edition (renamed from JARVIS in BUILD 16, 2026-11-21 — Faizan's own name; "Jarvis" is kept as a legacy wake-word alias for one build).
+"""DEXTOR — native edition (renamed from TORVIS in BUILD 24, 2026-11-30; TORVIS was renamed from JARVIS in BUILD 16 — "Torvis" and "Jarvis" are kept as legacy wake-word aliases).
 
 Run:  python jarvis.py
 Build the .exe:  double-click build.bat  (or see README.md)
@@ -10,7 +10,7 @@ gets throttled or suspended. So this launcher keeps the HUD
 real abilities as native Python background services in the same process:
 
   * WakeListener  — SpeechRecognition listen_in_background on a thread;
-                    hears "Torvis" (or "Hey Torvis" / "Jarvis" as a legacy alias) even while
+                    hears "Dextor" (or "Hey Dextor" / "Torvis" / "Jarvis" as legacy aliases) even while
                     the window is minimized or hidden in the tray, asks
                     the brain (backend.Agent) and answers out loud.
   * ScreenWatcher — while Screen Watch is ON (default OFF, visible
@@ -27,7 +27,7 @@ real abilities as native Python background services in the same process:
 Brain settings are shared with NOVA on purpose: the config file is the
 same %APPDATA%\\NovaAgent\\config.json, so the provider / API key /
 model / fallback / protected-paths Faizan already set up in NOVA carry
-over with no re-typing. TORVIS adds its own keys alongside:
+over with no re-typing. DEXTOR adds its own keys alongside:
 wake_word_enabled, screen_watch_enabled, screen_watch_interval_sec.
 """
 import json, os, queue, re, sys, threading, time, webbrowser
@@ -74,6 +74,21 @@ try:
     import jarvis_build21 as b21
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b21 = None
+
+try:
+    import jarvis_build23 as b23
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b23 = None
+
+try:
+    import jarvis_build24 as b24
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b24 = None
+
+try:
+    import jarvis_build25 as b25
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b25 = None
 
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
@@ -132,6 +147,9 @@ VOICE_RATE_DEFAULT = 150   # BUILD 20: slower, clearer pronunciation
 VOICE_RATE_MIN, VOICE_RATE_MAX = 120, 220
 SCREEN_WATCH_MIN_INTERVAL = 30     # seconds — never look more often
 SCREEN_WATCH_DEFAULT_INTERVAL = 90
+# BUILD 24 — DEXTOR: RENAMED FROM TORVIS, WAKE WORD DEXTOR, TORVIS + JARVIS AS LEGACY ALIASES, BUILD 23 STREAMER COPILOT KEPT, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
+# BUILD 23 — TORVIS: DEXTER-STYLE STREAMER COPILOT, WAKE + GO-LIVE + NEWS + EMAIL DRAFT + DISCORD + OVERLAY + POLL + MODERATION, HUMAN-LIKE SHORT REPLIES, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
+# BUILD 22 — TORVIS: MOVIE JARVIS GOLD + CYAN HUD, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 21 — TORVIS: FAST ANSWERS, CLEAR PRONUNCIATION, REMEMBERS TASKS, AUTO BRIEFING, ALWAYS ON, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 20 — TORVIS: SILENT FALLBACK, NO OVERLOAD LINE, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 19 — TORVIS: FULL AUTOPILOT NO-CONFIRM, YOUTUBE AUTOPILOT, CHANNEL NICHE, SITE WATCHER, MULTILINGUAL VOICE, HUMAN-LIKE SPEAKING, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
@@ -596,7 +614,7 @@ class Speaker:
 
     def test_voice(self):
         """BUILD 14 Test Voice: speak one test sentence and report."""
-        self.say("Hello, Sir. This is TORVIS, testing my voice. If you can hear me, the voice is working.")
+        self.say("Hello, Sir. This is DEXTOR, testing my voice. If you can hear me, the voice is working.")
         return {"ok": True, "primary": "HUD speechSynthesis",
                 "backup": "pyttsx3" if TTS_OK else "pyttsx3 (unavailable)",
                 "queued": self._queue.pending() if self._queue is not None else 0}
@@ -1817,7 +1835,7 @@ class JarvisApp:
             # the HUD log above. The chat reply is also spoken, so the
             # user hears it even if the tray is not visible.
             if self._tray_icon is not None:
-                try: self._tray_icon.notify(str(detail)[:200], "TORVIS")
+                try: self._tray_icon.notify(str(detail)[:200], "DEXTOR")
                 except Exception:  # noqa: BLE001
                     pass
         if name == "open_path":
@@ -1856,7 +1874,7 @@ class JarvisApp:
             return   # switched off while the vision call was in flight
         self.hud.suggestion(text)
         if self._tray_icon is not None:
-            try: self._tray_icon.notify(text, "💡 TORVIS suggests")
+            try: self._tray_icon.notify(text, "💡 DEXTOR suggests")
             except Exception:  # noqa: BLE001
                 pass
         self.speaker.say(clamp_for_speech(f"Suggestion: {text}"))
@@ -2853,10 +2871,10 @@ class JarvisApp:
             return
         cfg = self.config
         menu = pystray.Menu(
-            pystray.MenuItem("Show TORVIS",
+            pystray.MenuItem("Show DEXTOR",
                              lambda _i, _it: self._post("tray_restore"),
                              default=True),
-            pystray.MenuItem("Hide TORVIS",
+            pystray.MenuItem("Hide DEXTOR",
                              lambda _i, _it: self._post("hide_window")),
             pystray.MenuItem(
                 lambda _it: "Wake word: " + ("On" if cfg.get("wake_word_enabled") else "Off"),
@@ -2870,11 +2888,11 @@ class JarvisApp:
                 lambda _it: "Voice: " + ("On" if cfg.get("voice_enabled", True) else "Off"),
                 lambda _i, _it: self._post("tray_toggle_voice"),
                 checked=lambda _it: bool(cfg.get("voice_enabled", True))),
-            pystray.MenuItem("Quit TORVIS",
+            pystray.MenuItem("Quit DEXTOR",
                              lambda _i, _it: self._post("tray_quit")),
         )
-        self._tray_icon = pystray.Icon("TORVIS", self._tray_image(),
-                                       "TORVIS — Personal AI Agent", menu)
+        self._tray_icon = pystray.Icon("DEXTOR", self._tray_image(),
+                                       "DEXTOR — Personal AI Agent", menu)
         threading.Thread(target=self._tray_icon.run, daemon=True).start()
 
     def _update_tray_menu(self):
@@ -2888,8 +2906,8 @@ class JarvisApp:
             self._tray_notified = True
             try:
                 self._tray_icon.notify(
-                    "TORVIS is still running here in the tray — right-click "
-                    "for options, or just say \"Torvis\".", "TORVIS")
+                    "DEXTOR is still running here in the tray — right-click "
+                    "for options, or just say \"Dextor\".", "DEXTOR")
             except Exception:  # noqa: BLE001
                 pass
 
@@ -3112,6 +3130,114 @@ def _run_window(app):
     app.shutdown()
 
 
+def _run_mini(app):
+    """BUILD 25 mini mode (DEXTOR.exe mini): NO full window. Two small
+    frameless always-on-top windows only — the floating cat, which
+    roams to a new random spot on the screen every few seconds, and
+    the text box, always visible in the bottom-right corner. Both use
+    the same JsApi as the HUD, so typing in the mini box reaches the
+    same brain. Close hides to the tray; tray Quit is the only exit."""
+    cat_url = bundled_file("dextor-cat.html").as_uri()
+    text_url = bundled_file("dextor-mini.html").as_uri()
+    api = JsApi(app)
+    cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
+                                frameless=True, on_top=True, js_api=api)
+    text = webview.create_window("Dextor — text", url=text_url, width=340,
+                                 height=150, frameless=True, on_top=True,
+                                 js_api=api)
+
+    def _screen_size():
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            return (u.GetSystemMetrics(0), u.GetSystemMetrics(1))
+        except Exception:  # noqa: BLE001 — not Windows, or no ctypes
+            return (1920, 1080)
+
+    def _place_text():
+        try:
+            w, h = _screen_size()
+            x, y = b25.text_window_position(w, h) if b25 is not None else (w - 356, h - 166)
+            text.move(x, y)
+        except Exception:  # noqa: BLE001 — window still opens, user drags it
+            pass
+
+    try:
+        text.events.shown += _place_text
+    except Exception:  # noqa: BLE001
+        pass
+
+    def _roam():
+        # The cat glides to a new random spot every 8-15s. Best effort:
+        # if moving fails the cat simply stays where it is.
+        import random as _random
+        import time as _time
+        cur = (16, 16)
+        while not app._stop_event.is_set():
+            try:
+                _time.sleep(b25.roam_interval_seconds() if b25 is not None else 10)
+                w, h = _screen_size()
+                nxt = b25.next_roam_position(w, h, cur, rng=_random) if b25 is not None else cur
+                for (x, y) in (b25.glide_steps(cur, nxt) if b25 is not None else [nxt]):
+                    if app._stop_event.is_set():
+                        break
+                    try:
+                        cat.move(x, y)
+                    except Exception:  # noqa: BLE001
+                        break
+                    _time.sleep(0.03)
+                cur = nxt
+            except Exception:  # noqa: BLE001 — roam never kills mini mode
+                _time.sleep(5)
+
+    def _hide_both():
+        for win in (cat, text):
+            try:
+                win.hide()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _show_both():
+        for win in (cat, text):
+            try:
+                win.show()
+                win.restore()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _quit():
+        app.shutdown()
+        for win in (cat, text):
+            try:
+                win.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _on_closing():
+        if app._really_quit:
+            return True
+        _hide_both()
+        try:
+            app._notify_hidden()
+        except Exception:  # noqa: BLE001
+            pass
+        return False
+
+    for win in (cat, text):
+        try:
+            win.events.closing += _on_closing
+        except Exception:  # noqa: BLE001
+            pass
+
+    app._on_restore = _show_both
+    app._on_hide = _hide_both
+    app._on_minimize = _hide_both
+    app._on_quit = _quit
+    threading.Thread(target=_roam, daemon=True).start()
+    webview.start()
+    app.shutdown()
+
+
 def _run_headless(app):
     """Fallback face: the HUD in the default browser (demo mode there),
     while the native services keep running behind the tray icon."""
@@ -3142,7 +3268,14 @@ def main():
         log_error("services", e)
         app.hud.log("⚠ Some background services failed to start, Sir — "
                     "details are in jarvis.log. The HUD still works.")
-    if webview is not None:
+    if b25 is not None and b25.is_mini_arg(sys.argv[1:]):
+        try:
+            _run_mini(app)
+        except Exception as e:  # noqa: BLE001 — fall back to the full HUD
+            log_error("mini", e)
+            print("Mini mode failed — opening the full window instead.")
+            _run_window(app)
+    elif webview is not None:
         try:
             _run_window(app)
         except Exception as e:  # noqa: BLE001 — WebView2 missing/broken:
