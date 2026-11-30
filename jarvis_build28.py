@@ -55,17 +55,6 @@ BUILD28_MARKER = ("BUILD 28 — DEXTOR FEELS THINGS LIKE A HUMAN: HAPPY / "
 MOODS = ("neutral", "happy", "excited", "proud", "angry", "sad",
          "bored", "sleepy")
 
-MOOD_IMAGES = {
-    "neutral": "dextor-cat.png",
-    "happy": "dextor-cat-happy.png",
-    "excited": "dextor-cat-happy.png",
-    "proud": "dextor-cat-happy.png",
-    "angry": "dextor-cat-angry.png",
-    "sad": "dextor-cat-sad.png",
-    "bored": "dextor-cat.png",
-    "sleepy": "dextor-cat-sad.png",
-}
-
 MOOD_VOICE = {
     "happy": (1.0, 1.05),
     "excited": (1.05, 1.1),
@@ -266,9 +255,6 @@ class MoodState:
 
     def voice_for(self, mood=None):
         return MOOD_VOICE.get(mood or self.mood, MOOD_VOICE["neutral"])
-
-    def image_for(self, mood=None):
-        return MOOD_IMAGES.get(mood or self.mood, MOOD_IMAGES["neutral"])
 
     def size_for(self, mood=None):
         return MOOD_SIZE.get(mood or self.mood, MOOD_SIZE["neutral"])
