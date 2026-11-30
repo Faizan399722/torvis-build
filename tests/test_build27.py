@@ -53,8 +53,12 @@ class TestBuild27Cat(unittest.TestCase):
         mini = Path("dextor-mini.html").read_text(encoding="utf-8")
         self.assertIn("Microsoft Guy Online", mini)
         self.assertIn("Microsoft Christopher Online", mini)
-        self.assertIn("u.rate = 0.9", mini)
-        self.assertIn("u.pitch = 0.9", mini)
+        # BUILD 28: rate/pitch now follow the mood (MOOD_VOICE table);
+        # neutral is still 0.9 / 0.9, the calm slower-lower voice.
+        self.assertIn("MOOD_VOICE", mini)
+        self.assertIn("neutral: [0.9, 0.9]", mini)
+        self.assertIn("u.rate = tone[0]", mini)
+        self.assertIn("u.pitch = tone[1]", mini)
         # No bare default-voice speak any more.
         self.assertNotIn("speechSynthesis.speak(new SpeechSynthesisUtterance(text))", mini)
         self.assertEqual(b27.SPEECH_RATE, 0.9)
