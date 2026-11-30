@@ -61,7 +61,8 @@ class TestBuild25Mini(unittest.TestCase):
 
     def test_mini_pages_exist_and_are_original(self):
         cat = Path("dextor-cat.html").read_text(encoding="utf-8")
-        self.assertIn("<svg", cat)
+        # BUILD 27: the cat is a proper picture now, not the drawn SVG.
+        self.assertIn("dextor-cat.png", cat)
         self.assertIn("DEXTOR", cat)
         self.assertNotIn("dexter", cat.lower())
         self.assertNotIn("dex\"", cat.lower())
