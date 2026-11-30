@@ -65,7 +65,21 @@ BUILD21_MARKER = ("BUILD 21 — TORVIS: FAST ANSWERS, CLEAR PRONUNCIATION, "
 # fallback even started — the single biggest measured slow-down.
 RETRY_WAITS_21 = (1, 2)
 
-# ------------------------------------------------------------ 1. fast ----
+# BUILD 24: the fast path used to send the FULL 12,700-character system
+# prompt + the WHOLE session history on every short chat — the same
+# heavy payload as the tool loop, minus tools. On the free Mistral tier
+# input size is the main latency driver, so fast chat now sends a
+# short prompt (~200 chars) and only the last 4 turns.
+FAST_SYSTEM_PROMPT = ("You are Dextor, the user's personal AI agent. "
+                      "Answer in 1-3 short sentences only. No tools, "
+                      "no lists, no preamble — just the answer.")
+FAST_HISTORY_TURNS = 4
+
+# BUILD 24: history sent to the model is capped at the last 12 turns
+# (the same CONTEXT_TURNS the chat-history store already uses). Before,
+# every reply re-sent the WHOLE session, so replies got slower the
+# longer you talked.
+MODEL_HISTORY_TURNS = 12
 TOOL_WORDS = {
     "open", "download", "install", "book", "remind", "remember",
     "search", "upload", "whop", "gumroad", "camera", "photo",
@@ -335,12 +349,18 @@ def build_startup_briefing(last_work, tasks, reminders, meetings_text,
     seconds spoken, ~110 words). Never invents anything: every
     section is omitted when its data is empty, except the Gmail
     line, which always says plainly whether Gmail is connected.
-    Pure."""
+
+    BUILD 24 fix (Faizan, 2026-11-30): old chat lines are NEVER
+    spoken here. `last_work` is accepted for compatibility but
+    deliberately not spoken — the old version put it first, so the
+    4-sentence clamp in clamp_for_speech() cut the open tasks and
+    due reminders off the end, and Faizan heard old questions
+    repeated instead of being reminded. Order now: tasks, then
+    reminders, then meetings, then Gmail — the things due, first.
+    Ask 'what were we working on?' any time for the last topic."""
     parts = []
     greet = "Good morning, Sir." if when_str else "Welcome back, Sir."
     parts.append(greet)
-    if last_work:
-        parts.append(str(last_work).strip())
     task_line = format_open_tasks(tasks)
     if task_line:
         parts.append(task_line)
