@@ -1,5 +1,5 @@
 @echo off
-title Building JARVIS.exe
+title Building DEXTOR.exe
 echo ============================================
 echo   TORVIS (JARVIS) - Native Edition  ^|  EXE builder
 echo   BUILD 19 - same config as auto-py-to-exe-config.json
@@ -9,9 +9,9 @@ python --version >nul 2>&1 || (echo Python not found. Install Python 3.12 from p
 echo Installing what the app needs...
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-echo Building JARVIS.exe (this takes a minute or two)...
-python -m PyInstaller --noconfirm --onefile --windowed --name JARVIS --icon icon.ico --add-data "jarvis-hud.html;." --add-data "icon.ico;." --add-data "icon.png;." --add-data "backend.py;." --add-data "jarvis_build14.py;." --add-data "jarvis_build15.py;." --add-data "jarvis_build16.py;." --add-data "jarvis_build17.py;." --add-data "jarvis_build18.py;." --add-data "jarvis_build19.py;." --add-data "jarvis_build20.py;." --add-data "jarvis_build21.py;." --add-data "requirements.txt;." --collect-all webview --collect-all pystray --collect-all pyttsx3 --hidden-import pyttsx3.drivers.sapi5 --hidden-import speech_recognition --hidden-import pyaudio --hidden-import pystray --hidden-import comtypes --hidden-import PIL --hidden-import cv2 --hidden-import googleapiclient.discovery --hidden-import googleapiclient.http --hidden-import google.oauth2.credentials --hidden-import google_auth_oauthlib.flow --hidden-import pyautogui --hidden-import backend --hidden-import jarvis_build14 --hidden-import jarvis_build15 --hidden-import jarvis_build16 --hidden-import jarvis_build17 --hidden-import jarvis_build18 --hidden-import jarvis_build19 --hidden-import jarvis_build20 --hidden-import jarvis_build21 --hidden-import edge_tts jarvis.py
+echo Building DEXTOR.exe (this takes a minute or two)...
+python -m PyInstaller --noconfirm --onefile --windowed --name DEXTOR --icon icon.ico --add-data "jarvis-hud.html;." --add-data "icon.ico;." --add-data "icon.png;." --add-data "backend.py;." --add-data "jarvis_build14.py;." --add-data "jarvis_build15.py;." --add-data "jarvis_build16.py;." --add-data "jarvis_build17.py;." --add-data "jarvis_build18.py;." --add-data "jarvis_build19.py;." --add-data "jarvis_build20.py;." --add-data "jarvis_build21.py;." --add-data "jarvis_build23.py;." --add-data "jarvis_build24.py;." --add-data "jarvis_build25.py;." --add-data "dextor-mini.html;." --add-data "dextor-cat.html;." --add-data "requirements.txt;." --collect-all webview --collect-all pystray --collect-all pyttsx3 --hidden-import pyttsx3.drivers.sapi5 --hidden-import speech_recognition --hidden-import pyaudio --hidden-import pystray --hidden-import comtypes --hidden-import PIL --hidden-import cv2 --hidden-import googleapiclient.discovery --hidden-import googleapiclient.http --hidden-import google.oauth2.credentials --hidden-import google_auth_oauthlib.flow --hidden-import pyautogui --hidden-import backend --hidden-import jarvis_build14 --hidden-import jarvis_build15 --hidden-import jarvis_build16 --hidden-import jarvis_build17 --hidden-import jarvis_build18 --hidden-import jarvis_build19 --hidden-import jarvis_build20 --hidden-import jarvis_build21 --hidden-import jarvis_build23 --hidden-import jarvis_build24 --hidden-import jarvis_build25 --hidden-import edge_tts jarvis.py
 echo.
-echo DONE!  Your app is here:  dist\JARVIS.exe
-echo You can move JARVIS.exe anywhere - Desktop, USB, another PC.
+echo DONE!  Your app is here:  dist\DEXTOR.exe
+echo You can move DEXTOR.exe anywhere - Desktop, USB, another PC.
 pause
