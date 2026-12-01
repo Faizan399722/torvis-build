@@ -105,6 +105,11 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b28 = None
 
+try:
+    import jarvis_build30 as b30
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b30 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -1177,6 +1182,370 @@ class JsApi:
             except Exception:  # noqa: BLE001
                 pass
 
+    def _push_sleep(self, asleep):
+        """BUILD 30: tell the cat window Dextor is asleep (Zzz, head
+        drooped, eyes closed) or awake (wake-up stretch, then
+        normal). Best effort — a missing cat window simply means the
+        full HUD is running instead."""
+        cat = getattr(self, "_cat_window", None)
+        if cat is None:
+            return
+        try:
+            if asleep:
+                cat.evaluate_js("setSleep(true)")
+            else:
+                # Faizan, 2026-12-01: on wake-up he comes to the
+                # MIDDLE of the screen, with motions — he sinks
+                # into the portal at the old spot, the window moves
+                # to the screen centre, then the wake-up fall/land/
+                # turn plays at the centre. The portal + move run
+                # on a thread so the wake-up never blocks the chat.
+                try:
+                    w, h = (1920, 1080)
+                    try:
+                        import ctypes as _ct
+                        _u = _ct.windll.user32
+                        w, h = (_u.GetSystemMetrics(0),
+                                _u.GetSystemMetrics(1))
+                    except Exception:  # noqa: BLE001 — fallback size
+                        pass
+                    _cw = 180
+                    try:
+                        if b25 is not None:
+                            _cw = int(b25.CAT_WINDOW["width"])
+                    except Exception:  # noqa: BLE001
+                        pass
+                    _cx = max(0, (w - _cw) // 2)
+                    _cy = max(0, (h - _cw) // 2)
+                    try:
+                        cat.evaluate_js("portalOut()")
+                    except Exception:  # noqa: BLE001
+                        pass
+
+                    def _wake_to_centre():
+                        try:
+                            import time as _t
+                            _t.sleep(0.75)
+                            try:
+                                cat.move(_cx, _cy)
+                            except Exception:  # noqa: BLE001
+                                pass
+                            try:
+                                cat.evaluate_js("wakeUp()")
+                            except Exception:  # noqa: BLE001
+                                pass
+                        except Exception:  # noqa: BLE001
+                            pass
+                    try:
+                        threading.Thread(target=_wake_to_centre,
+                                         daemon=True).start()
+                    except Exception:  # noqa: BLE001
+                        try:
+                            cat.evaluate_js("wakeUp()")
+                        except Exception:  # noqa: BLE001
+                            pass
+                except Exception:  # noqa: BLE001
+                    try:
+                        cat.evaluate_js("wakeUp()")
+                    except Exception:  # noqa: BLE001
+                        pass
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _play_idle(self, name):
+        """BUILD 30: play one idle animation on the cat window —
+        coffee, look, yawn, stretch, sit, clean, blink, work, wave
+        (wave is in the pool because the cat waves in the videos)."""
+        cat = getattr(self, "_cat_window", None)
+        if cat is None:
+            return
+        try:
+            cat.evaluate_js("playIdle(%r)" % str(name))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _guide_to(self, x, y, w, h):
+        """BUILD 30: GUIDE (Faizan, 2026-12-01 — from his video,
+        verified in 3 frames each). When Faizan asks "how do I do
+        this thing", Dextor points at it with a stick and draws a
+        gold rounded outline around it, larger than the thing.
+        (x, y, w, h) is the thing's screen rect in pixels. Arrival
+        is a CUT, not a glide — in the video he is absent in one
+        frame and fully present with the outline and line in the
+        next; the outline and line vanish while he moves between
+        targets. So the window moves to beside the thing instantly
+        (one move, no glide, no trail), then the cat page's
+        guideTo() places the outline and line and he points with
+        the stick."""
+        cat = getattr(self, "_cat_window", None)
+        if cat is None:
+            return
+        # Move to just left of the thing, so he stands beside it
+        # and points at it with the stick — instantly, a cut.
+        x1 = max(0, x - 200)
+        y1 = max(0, y + h // 2 - 90)
+        try:
+            cat.move(x1, y1)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            cat.evaluate_js("guideTo(0.55, 1.55, 0.9, 0.5)")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _react_to_button(self, button, x, y, rect):
+        """BUILD 30 — window buttons: Faizan clicked a real window's
+        button (minimize / maximize / close / taskbar). Dextor jumps
+        onto that button and reacts on top of it — a wave goodbye
+        for minimize, a happy stretch for maximize, sad for close,
+        a pop for the taskbar — and says the reaction line in the
+        text box. If he was asleep, the click wakes him first; the
+        wake-up animation queues ahead of the reaction (the cat page
+        queues one animation at a time), so he never does two things
+        at once. The landing spot is computed for the size he will
+        be AFTER the reaction (a sad mood shrinks him), so he stays
+        centred on the button — and, on the taskbar, his feet stay
+        planted on it — after the mood resize."""
+        if b30 is None:
+            return
+        try:
+            r = b30.button_reaction(button)
+            if r is None:
+                return
+            if hasattr(self, "_sleep") and self._sleep.is_asleep():
+                self._sleep.wake()
+                self._push_sleep(False)
+                self._woke_at = time.time()
+            size = 180
+            try:
+                if b28 is not None and hasattr(self, "_mood"):
+                    size = b28.MOOD_SIZE.get(self._mood.mood, 180)
+            except Exception:  # noqa: BLE001
+                pass
+            if r.get("mood") and b28 is not None:
+                size = b28.MOOD_SIZE.get(r["mood"], size)
+            w, h = (1920, 1080)
+            try:
+                import ctypes as _ct
+                _u = _ct.windll.user32
+                w, h = (_u.GetSystemMetrics(0), _u.GetSystemMetrics(1))
+            except Exception:  # noqa: BLE001 — not Windows, use the fallback
+                pass
+            pos = b30.button_target_position(button, x, y, rect, size,
+                                             w, h)
+            cat = getattr(self, "_cat_window", None)
+            if cat is not None and pos is not None:
+                # JUMP UP onto the button (Faizan, 2026-12-01 — from
+                # his video, jumpup-dense): he does NOT teleport onto
+                # the button. He JUMPS — in an arc, landing on TOP
+                # of it and standing there. The window travels the
+                # arc (a parabola, high in the middle) while the
+                # cat page plays the jump-up body motion (tilted
+                # diagonal flight, arms tucked, legs extended) in
+                # sync. ~0.3s, the same speed as the video's flight.
+                try:
+                    x0, y0 = cat.position
+                except Exception:  # noqa: BLE001
+                    x0, y0 = (pos[0], pos[1] + 300)
+                x1, y1 = pos
+                try:
+                    cat.evaluate_js("jumpUp()")
+                except Exception:  # noqa: BLE001
+                    pass
+                self._last_teleport_time = time.time()
+                def _jump_arc():
+                    try:
+                        import math as _math
+                        dist = _math.hypot(x1 - x0, y1 - y0)
+                        arc_h = max(120.0, dist * 0.35)
+                        steps = 42
+                        for _i in range(steps + 1):
+                            _t = _i / steps
+                            _x = x0 + (x1 - x0) * _t
+                            _y = (y0 + (y1 - y0) * _t
+                                  - arc_h * 4 * _t * (1 - _t))
+                            try:
+                                cat.move(int(_x), int(_y))
+                            except Exception:  # noqa: BLE001
+                                break
+                            time.sleep(0.3 / steps)
+                        try:
+                            cat.move(x1, y1)
+                        except Exception:  # noqa: BLE001
+                            pass
+                    except Exception:  # noqa: BLE001
+                        pass
+                try:
+                    threading.Thread(target=_jump_arc,
+                                     daemon=True).start()
+                except Exception:  # noqa: BLE001
+                    try:
+                        cat.move(pos[0], pos[1])
+                    except Exception:  # noqa: BLE001
+                        pass
+            if r.get("mood"):
+                self._push_mood(r["mood"])
+            if r.get("anim") == "wave":
+                try:
+                    if cat is not None:
+                        cat.evaluate_js("wave()")
+                except Exception:  # noqa: BLE001
+                    pass
+            elif r.get("anim"):
+                self._play_idle(r["anim"])
+            if r.get("line"):
+                text = getattr(self, "_text_window", None)
+                if text is not None:
+                    try:
+                        text.evaluate_js("showLine(%r)" % r["line"])
+                    except Exception:  # noqa: BLE001
+                        pass
+            # Jump down (Faizan, 2026-12-01 — from his video): after
+            # reacting on the button, he jumps DOWN from it back to
+            # the desktop — the exact motion from the video (crouch,
+            # leap, gravity fall, squash landing), no changes. He
+            # waits 2 seconds so Faizan sees the reaction, then the
+            # cat page plays the jump-down and the window drops to
+            # the desktop below the button.
+            def _jump_down_later():
+                try:
+                    time.sleep(2.0)
+                    cat = getattr(self, "_cat_window", None)
+                    if cat is None:
+                        return
+                    try:
+                        cat.evaluate_js("jumpDown()")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        w, h = (1920, 1080)
+                        import ctypes as _ct
+                        _u = _ct.windll.user32
+                        w, h = (_u.GetSystemMetrics(0),
+                                _u.GetSystemMetrics(1))
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        x0, y0 = cat.position
+                        cat.move(x0, min(y0 + 200, h - 200))
+                        self._last_teleport_time = time.time()
+                    except Exception:  # noqa: BLE001
+                        pass
+                except Exception:  # noqa: BLE001
+                    pass
+            try:
+                threading.Thread(target=_jump_down_later,
+                                 daemon=True).start()
+            except Exception:  # noqa: BLE001
+                pass
+        except Exception:  # noqa: BLE001 — a missed reaction is not fatal
+            pass
+
+    def _visible_window_rects(self):
+        """BUILD 30 — autonomous/random motions (Faizan, 2026-12-01):
+        the rects of the visible top-level windows Dextor may climb
+        onto on his own. Windows only; Dextor's own windows, windows
+        with no title, and tiny/minimised windows are left out. Best
+        effort — any failure returns []."""
+        if sys.platform != "win32" or b30 is None:
+            return []
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+        except Exception:  # noqa: BLE001
+            return []
+        rects = []
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        def _cb(hwnd, _lparam):
+            try:
+                if not user32.IsWindowVisible(hwnd):
+                    return True
+                title = ctypes.create_unicode_buffer(128)
+                user32.GetWindowTextW(hwnd, title, 128)
+                if not title.value or title.value.startswith("Dextor"):
+                    return True
+                r = RECT()
+                if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+                    return True
+                if r.right - r.left < 135 or r.bottom - r.top < 32:
+                    return True
+                rects.append((r.left, r.top, r.right, r.bottom))
+            except Exception:  # noqa: BLE001
+                pass
+            return True
+        try:
+            _cbtype = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND,
+                                          wintypes.LPARAM)
+            user32.EnumWindows(_cbtype(_cb), 0)
+        except Exception:  # noqa: BLE001
+            return []
+        return rects
+
+    def _auto_climb_button(self):
+        """BUILD 30 — autonomous/random motions (Faizan, 2026-12-01):
+        on his own will, Dextor climbs onto a random window's button
+        (minimize / maximize / close) — the same jump + reaction as
+        a click, but nobody clicked anything. Returns True when he
+        climbed onto a button, False when there was no window to
+        climb (the caller then falls back to a plain teleport).
+        Never while asleep."""
+        if b30 is None:
+            return False
+        try:
+            if hasattr(self, "_sleep") and self._sleep.is_asleep():
+                return False
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            target = b30.pick_random_button_target(
+                self._visible_window_rects())
+            if target is None:
+                return False
+            button, x, y, rect = target
+            self._react_to_button(button, x, y, rect)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _set_friend_mode(self, mode):
+        """BUILD 30 refined — best friend: save the friendly/serious
+        mode as a preference, so the brain uses it from the next chat
+        (the system prompt reads it in _system_prompt / _fast_chat)."""
+        try:
+            mem = getattr(self._app, "memory", None)
+            if mem is not None:
+                mem.data.setdefault("preferences", {})["mode"] = mode
+                mem.save()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def speaking_started(self):
+        """BUILD 30 refined — lip-sync: the text window's voice just
+        started, so the cat's mouth starts moving."""
+        cat = getattr(self, "_cat_window", None)
+        if cat is None:
+            return
+        try:
+            cat.evaluate_js("setSpeaking(true)")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def speaking_ended(self):
+        """BUILD 30 refined — lip-sync: the voice stopped, so the
+        mouth stops."""
+        cat = getattr(self, "_cat_window", None)
+        if cat is None:
+            return
+        try:
+            cat.evaluate_js("setSpeaking(false)")
+        except Exception:  # noqa: BLE001
+            pass
+
     def move_cat(self, x, y):
         """BUILD 27: drag the cat anywhere — the cat page calls this
         while the user holds the cat; the window follows the cursor
@@ -1204,6 +1573,50 @@ class JsApi:
             self._app.speaker.stop_speaking()
         except Exception:  # noqa: BLE001
             pass
+        # BUILD 30 refined — best friend: "serious mode" / "friendly
+        # mode" switch, and the stop-joke rule. Both work even while
+        # asleep (they are settings, not tasks), and the mode is saved
+        # so the brain uses it from the next chat. A bare "sorry" /
+        # "stop" stops the joke at once with a sincere apology — but
+        # "sorry, open the file" is a task with an apology attached,
+        # not a stop, so it falls through to the brain.
+        if b30 is not None:
+            if b30.is_serious_mode_command(str(text)):
+                self._set_friend_mode("serious")
+                self._last_msg_time = time.time()
+                return b30.SERIOUS_MODE_LINES[0]
+            if b30.is_friendly_mode_command(str(text)):
+                self._set_friend_mode("friendly")
+                self._last_msg_time = time.time()
+                return b30.FRIENDLY_MODE_LINES[0]
+            if b30.is_stop_joke_command(str(text)):
+                self._last_msg_time = time.time()
+                return b30.APOLOGY_LINES[0]
+        # BUILD 30: sleep. Dextor opens asleep and stays asleep until
+        # Faizan says "wake up" / "utho". While asleep he does not
+        # answer the brain — he just mumbles Zzz. "Go to sleep" /
+        # "so jao" puts him back to sleep. A wake command with a task
+        # after it ("wake up and open the stream") wakes him AND does
+        # the task — the wake line is said first, then the answer.
+        wake_line = ""
+        if b30 is not None:
+            if not hasattr(self, "_sleep"):
+                self._sleep = b30.SleepState()
+            if self._sleep.is_asleep():
+                if not b30.is_wake_command(str(text)):
+                    return self._sleep.sleepy_reply()
+                wake_line = self._sleep.wake()
+                self._last_msg_time = time.time()
+                self._woke_at = time.time()
+                self._push_sleep(False)
+                text = b30.strip_wake_command(str(text))
+                if not str(text).strip():
+                    return wake_line
+            elif b30.is_sleep_command(str(text)):
+                shown = self._sleep.sleep()
+                self._last_msg_time = time.time()
+                self._push_sleep(True)
+                return shown
         try:
             reply = self._app._get_agent().chat(str(text))
         except Exception as e:  # noqa: BLE001
@@ -1224,6 +1637,12 @@ class JsApi:
                     self._mood = b28.MoodState()
                 self._last_msg_time = time.time()
                 mood, extra = self._mood.update(str(text), shown)
+                # BUILD 30 refined — best friend: when he finishes
+                # something, celebrate with a fresh encouragement
+                # line instead of the same proud line every time.
+                if mood == "proud" and b30 is not None:
+                    import random as _random
+                    extra = b30.friendly_encouragement(rng=_random)
                 # BUILD 28: a sad Dextor refuses work, like a human
                 # who is sad. First time: refuse. If the user insists
                 # (asks again), he does it — sadly.
@@ -1247,6 +1666,10 @@ class JsApi:
                 self._push_mood(mood)
         except Exception:  # noqa: BLE001 — mood never breaks a reply
             pass
+        # BUILD 30: woken with a task attached — say the wake line
+        # first, then the answer to the task.
+        if wake_line:
+            shown = wake_line + " " + shown
         # BUILD 14: HUD speechSynthesis is the PRIMARY voice — the HUD
         # speaks `shown` itself as soon as it receives it. Python
         # pyttsx3 is only the backup (HUD calls native_speak_fallback
@@ -2199,9 +2622,15 @@ class JarvisApp:
                     gmail = {"connected": False}
             except Exception:  # noqa: BLE001
                 gmail = {"connected": False}
-        return b21.build_startup_briefing(
+        out = b21.build_startup_briefing(
             last_work, tasks, due, meetings_text, gmail,
             when_str=datetime.now().strftime("%A %d %B %Y"))
+        # BUILD 30 refined — best friend: a fond nag about open
+        # tasks at the end of the briefing, like a friend would.
+        if tasks and b30 is not None:
+            import random as _random
+            out = out + " " + b30.nag_line(len(tasks), rng=_random)
+        return out
 
     def check_due_reminders(self):
         """Speak + show any reminders whose time has come (once each),
@@ -3272,6 +3701,63 @@ def _run_mini(app):
     api._cat_window = cat
     api._text_window = text
 
+    # BUILD 30: Dextor opens ASLEEP. The sleep state lives on the
+    # api so native_chat, the teleport loop and the idle watch all
+    # see the same one. The cat window gets the sleeping pose as
+    # soon as it shows (see _greet_sleep below).
+    if b30 is not None:
+        api._sleep = b30.SleepState()
+        api._last_teleport_time = time.time()
+        api._last_idle_anim_time = 0
+        api._woke_at = 0
+
+    def _greet_sleep():
+        # BUILD 30: show him asleep (Zzz, head drooped) the moment
+        # the cat window appears. The text box stays empty — the Zzz
+        # is the signal, and Faizan knows to say "wake up" / "utho".
+        try:
+            if b30 is not None:
+                api._push_sleep(True)
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        cat.events.shown += _greet_sleep
+    except Exception:  # noqa: BLE001
+        pass
+
+    def _greet_friend():
+        # BUILD 30 refined — best friend: greet him in the text box
+        # when Dextor opens, and say "missed you" if he was away a
+        # long time. The cat window shows the Zzz; the text box gets
+        # the words.
+        try:
+            if b30 is None:
+                return
+            line = None
+            try:
+                hist = getattr(getattr(api, "_app", None),
+                               "chat_history", None)
+                turns = hist.turns if hist is not None else []
+                gap = b30.last_turn_gap_hours(turns)
+                if gap is not None and gap >= b30.MISSED_YOU_AFTER_HOURS:
+                    import random as _random
+                    line = b30.missed_you_line(rng=_random)
+            except Exception:  # noqa: BLE001
+                line = None
+            if line is None:
+                import datetime as _dt
+                line = b30.greeting_for_hour(_dt.datetime.now().hour)
+            text.evaluate_js(
+                "document.getElementById('reply').textContent = %r" % line)
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        text.events.shown += _greet_friend
+    except Exception:  # noqa: BLE001
+        pass
+
     def _teleport():
         # BUILD 27: the cat sits still, then at a RANDOM time —
         # sometimes a few seconds, sometimes 2 minutes, sometimes
@@ -3299,10 +3785,43 @@ def _run_mini(app):
                 else:
                     wait = 60
                 _time.sleep(wait)
+                # BUILD 30: while asleep he stays in one spot — no
+                # teleporting in his sleep. Loop again and wait.
+                if (b30 is not None and hasattr(api, "_sleep")
+                        and api._sleep.is_asleep()):
+                    continue
                 w, h = _screen_size()
+                # BUILD 30 — autonomous/random motions (Faizan,
+                # 2026-12-01): sometimes, on his own will, he
+                # climbs onto a random window's button instead of
+                # teleporting to a random spot. When he climbs, the
+                # cycle ends there (the jump + reaction + jump-down
+                # play out on their own threads). When there is no
+                # window to climb, he falls through to the portal.
+                try:
+                    if _random.random() < 0.34:
+                        if api._auto_climb_button():
+                            try:
+                                cur = cat.position
+                            except Exception:  # noqa: BLE001
+                                pass
+                            continue
+                except Exception:  # noqa: BLE001
+                    pass
                 nxt = b25.next_roam_position(w, h, cur, rng=_random) if b25 is not None else cur
                 try:
+                    # PORTAL TELEPORT (Faizan, 2026-12-01 — from his
+                    # video): he uses the purple portal to go from
+                    # one place to another. He sinks down into the
+                    # portal at the old spot, the window moves, then
+                    # he rises out of the portal at the new spot.
+                    try:
+                        cat.evaluate_js("portalOut()")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    _time.sleep(0.75)
                     cat.move(nxt[0], nxt[1])
+                    api._last_teleport_time = _time.time()
                     try:
                         cat.evaluate_js("pop()")
                     except Exception:  # noqa: BLE001
@@ -3319,6 +3838,11 @@ def _run_mini(app):
         # BUILD 28: nothing happening for 5 minutes and Dextor is
         # neutral — he gets BORED, wanders to a new spot and says so,
         # like a human waiting around.
+        # BUILD 30: while AWAKE and standing still for a while he
+        # does things — coffee, looks, yawns, stretches, sits, cleans
+        # a paw, blinks. While asleep he does none of it — he just
+        # sleeps. (No tail: Dexter's character has none, so neither
+        # does Dextor.)
         import time as _time2
         while not app._stop_event.is_set():
             _time2.sleep(30)
@@ -3330,18 +3854,160 @@ def _run_mini(app):
                     api._last_msg_time = _time2.time()
                     continue
                 idle = _time2.time() - last
-                if b28.idle_mood(idle / 60.0, api._mood.mood) != "bored":
-                    continue
-                api._mood.set_mood("bored")
-                api._push_mood("bored")
-                try:
-                    text.evaluate_js("showLine(%r)" % b28.BORED_LINES[0])
-                except Exception:  # noqa: BLE001
-                    pass
+                if b28.idle_mood(idle / 60.0, api._mood.mood) == "bored":
+                    api._mood.set_mood("bored")
+                    api._push_mood("bored")
+                    try:
+                        # BUILD 30 refined — best friend: a funny
+                        # one-liner when he has been idle a while,
+                        # instead of the same bored line every time.
+                        if b30 is not None:
+                            import random as _random
+                            line = b30.friendly_idle_line(rng=_random)
+                        else:
+                            line = b28.BORED_LINES[0]
+                        text.evaluate_js("showLine(%r)" % line)
+                    except Exception:  # noqa: BLE001
+                        pass
+                if (b30 is not None and hasattr(api, "_sleep")
+                        and api._sleep.is_awake()):
+                    # BUILD 30 refined — one animation at a time:
+                    # no idle animation starts within a few seconds
+                    # of waking, so the wake-up stretch always fully
+                    # finishes first (the cat page queues them too;
+                    # this just avoids pointless calls).
+                    if (_time2.time() - getattr(api, "_woke_at", 0)
+                            < b30.WAKE_SETTLE_SECONDS):
+                        continue
+                    since_teleport = _time2.time() - getattr(
+                        api, "_last_teleport_time", last)
+                    still = min(idle, since_teleport)
+                    since_anim = _time2.time() - getattr(
+                        api, "_last_idle_anim_time", 0)
+                    if (still >= b30.IDLE_COOLDOWN_SECONDS
+                            and since_anim >= 30):
+                        import random as _random
+                        name = b30.pick_idle_animation(still, rng=_random)
+                        if name:
+                            api._last_idle_anim_time = _time2.time()
+                            api._play_idle(name)
+                            if name in b30.IDLE_LINES:
+                                try:
+                                    text.evaluate_js(
+                                        "showLine(%r)" % b30.IDLE_LINES[name])
+                                except Exception:  # noqa: BLE001
+                                    pass
             except Exception:  # noqa: BLE001 — boredom never kills mini mode
                 pass
 
     threading.Thread(target=_idle_watch, daemon=True).start()
+
+    def _button_watch():
+        # BUILD 30 — window buttons (Windows only): a low-level
+        # mouse hook watches every left-click on the screen. When
+        # Faizan clicks a real window's minimize / maximize / close
+        # button, or the taskbar, Dextor jumps onto that button and
+        # reacts on top of it (see _react_to_button). Clicks on
+        # Dextor's own windows are ignored — their titles start with
+        # "Dextor". The hook runs on this thread, which needs a
+        # message pump — that is the GetMessage loop below. If
+        # anything about Win32 is missing (not Windows, no ctypes),
+        # this thread just returns and mini mode works exactly as
+        # before. The callback is kept on the api so it is never
+        # garbage-collected while the hook is live.
+        if sys.platform != "win32" or b30 is None:
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+        except Exception:  # noqa: BLE001
+            return
+
+        WH_MOUSE_LL = 14
+        WM_LBUTTONDOWN = 0x0201
+        GA_ROOT = 2
+
+        class POINT(ctypes.Structure):
+            _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        class MSLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [("pt", POINT), ("mouseData", wintypes.DWORD),
+                        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                        ("dwExtraInfo", ctypes.c_void_p)]
+
+        _hook = [None]
+
+        def _on_click(x, y):
+            try:
+                hwnd = user32.WindowFromPoint(POINT(x, y))
+                if not hwnd:
+                    return
+                root = user32.GetAncestor(hwnd, GA_ROOT)
+                if not root:
+                    return
+                title = ctypes.create_unicode_buffer(128)
+                if user32.GetWindowTextW(root, title, 128):
+                    if title.value.startswith("Dextor"):
+                        return
+                cls = ctypes.create_unicode_buffer(128)
+                user32.GetClassNameW(root, cls, 128)
+                r = RECT()
+                if not user32.GetWindowRect(root, ctypes.byref(r)):
+                    return
+                rect = (r.left, r.top, r.right, r.bottom)
+                button = b30.classify_button_click(x, y, rect, cls.value)
+                if button is None:
+                    return
+                threading.Thread(
+                    target=api._react_to_button,
+                    args=(button, x, y, rect), daemon=True).start()
+            except Exception:  # noqa: BLE001 — a missed click is not fatal
+                pass
+
+        HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int,
+                                      wintypes.WPARAM, wintypes.LPARAM)
+
+        def _proc(nCode, wParam, lParam):
+            if nCode == 0 and wParam == WM_LBUTTONDOWN:
+                try:
+                    info = ctypes.cast(
+                        lParam,
+                        ctypes.POINTER(MSLLHOOKSTRUCT)).contents
+                    _on_click(info.pt.x, info.pt.y)
+                except Exception:  # noqa: BLE001
+                    pass
+            return user32.CallNextHookEx(_hook[0], nCode, wParam, lParam)
+
+        try:
+            proc = HOOKPROC(_proc)
+            api._mouse_hook_proc = proc
+            hook = user32.SetWindowsHookExW(WH_MOUSE_LL, proc, None, 0)
+            if not hook:
+                return
+            _hook[0] = hook
+            api._mouse_hook = hook
+            msg = wintypes.MSG()
+            while not app._stop_event.is_set():
+                ret = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                if ret <= 0:
+                    break
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception:  # noqa: BLE001 — the hook never kills mini mode
+            pass
+        finally:
+            try:
+                if _hook[0]:
+                    user32.UnhookWindowsHookEx(_hook[0])
+            except Exception:  # noqa: BLE001
+                pass
+
+    threading.Thread(target=_button_watch, daemon=True).start()
     webview.start()
     app.shutdown()
 
