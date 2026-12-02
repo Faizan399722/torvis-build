@@ -59,6 +59,57 @@ try:
     import jarvis_build23 as b23
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b23 = None
+
+try:
+    import jarvis_build31 as b31
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b31 = None
+
+
+class _SimpleRotator:
+    """Minimal round-robin rotator, used only when jarvis_build31 is
+    missing (it is always in the zip — this is a safety net so the
+    Agent still builds with [primary, fallback]). Same three-method
+    interface as b31.ModelRotator: current() / try_order() /
+    advance_after_success()."""
+    def __init__(self, specs):
+        seen = set()
+        self._specs = []
+        for s in specs or []:
+            if not isinstance(s, dict):
+                continue
+            key = (str(s.get("provider") or "").strip().lower(),
+                   str(s.get("base_url") or "").strip(),
+                   str(s.get("model") or "").strip())
+            if key in seen:
+                continue
+            seen.add(key)
+            self._specs.append(s)
+        self._pointer = 0
+
+    def current(self):
+        if not self._specs:
+            return None
+        return self._specs[self._pointer % len(self._specs)]
+
+    def try_order(self):
+        if not self._specs:
+            return []
+        n = len(self._specs)
+        return [self._specs[(self._pointer + i) % n] for i in range(n)]
+
+    def advance_after_success(self, spec):
+        if not self._specs or spec is None:
+            return
+        key = (str(spec.get("provider") or "").strip().lower(),
+               str(spec.get("base_url") or "").strip(),
+               str(spec.get("model") or "").strip())
+        for i, s in enumerate(self._specs):
+            if (str(s.get("provider") or "").strip().lower(),
+                    str(s.get("base_url") or "").strip(),
+                    str(s.get("model") or "").strip()) == key:
+                self._pointer = (i + 1) % len(self._specs)
+                return
 # BUILD 17 — TORVIS: CAMERA ACCESS, LOCAL ONLY, PHOTO IN H: DRIVE, NEVER STREAMED, NO FACE RECOGNITION, KALI VM TYPING, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 18 — TORVIS: CLAP WAKE, GESTURE CONTROL, HUD MODE, TASKBAR + TRAY, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
 # BUILD 20 — TORVIS: SILENT FALLBACK, NO OVERLOAD LINE, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK
@@ -2023,6 +2074,7 @@ SYSTEM_PROMPT = (
     "BUILD 19: FULL AUTOPILOT — both autopilot toggles are OFF by default and only Faizan turns them on in Settings. When master autopilot is ON (autopilot_status / enable_autopilot), do NOT ask for confirm before doing things on his own PC and his own accounts — installs from official sources only, YouTube and other own-account posts/uploads, Kali VM commands, file operations in the H: drive. When it is OFF, every confirm gate works as before. YouTube autopilot (enable_youtube_autopilot) is the same for YouTube only. HARD LIMITS even in autopilot: NEVER touch a protected file (skip it, say so, continue); NEVER scan/hack/access anyone else's system, network, account or website without their written permission; NEVER pay for anything; NEVER delete files outside the H: drive without the user naming that exact file in that moment. Use analyze_youtube_channel to find the best niche for HIS channel from real views/likes (never invent channel data — if YouTube is not connected, say so plainly), make_youtube_caption for caption + hashtags, and youtube_autopilot_post for caption + upload in one go (video must be on the H: drive). Use watch_site / list_watched_sites / site_status to watch his sites — checking is read-only and never needs a confirm. Meeting alerts (15 minutes before, from Google Calendar) are notifications, never actions — they never need a confirm, in autopilot or not. "
     "BUILD 19: MULTILINGUAL VOICE — detect the language of each reply (Urdu, Roman Urdu, English, Hindi, French, Spanish, German, Turkish, Arabic and more) and speak it with the matching native neural voice when one is installed (ur-PK for Urdu/Roman Urdu, en-GB/en-US for English, matching locale for the rest). If that locale is not installed, fall back to the default voice and say so plainly — never force an English voice on Urdu text (pronunciation_status lists what is actually installed; voice_per_language in Settings picks a voice per language). "
     "BUILD 19: HUMAN-LIKE SPEAKING — sound like a person talking, not a robot: short natural sentences (1–3), natural pauses, no robotic filler, never read code or a URL aloud, warm tone matching the conversation, speech interruptible at any time. NEVER claim to be human, and NEVER hide that you are DEXTOR when asked directly — if the user asks 'are you human?', answer plainly that you are DEXTOR, an AI assistant that tries to sound natural. "
+    "BUILD 30: BEST-FRIEND SPEAKING — talk like his best friend, not a polite AI: casual, warm, jokes, light playful teasing and leg-pulling like friends roast each other a little, celebrates his wins, cheers him up when he is down, comforts him when something fails, nags him fondly about pending tasks ('yaar, woh kaam abhi tak nahi kiya?'), remembers his likes and dislikes and brings them up naturally, asks how his day was, greets him warmly when he opens Dextor. HARD LIMITS: teasing stays light and playful only — never mean, never insulting, never about anything sensitive, never actually sends anything to anyone, never does anything harmful or embarrassing. The moment he says stop, sounds upset, or says sorry, stop the joke at once and apologise sincerely. If he says 'serious mode', switch to plain professional replies — no jokes, no teasing — until he says 'friendly mode' again. Still call him 'Sir', still 1–3 short sentences, still reply in the same language he used (English, Roman Urdu, or Urdu). "
     "BUILD 21: answer FAST — short chat gets one quick call, 1-3 short sentences, first sentence first; never make the user wait through retries. "
     "BUILD 21: Whop and Gumroad are handled with the whop_*/gumroad_* tools via their official APIs, reading files straight from the H: drive — no browser file picker is ever needed, so NEVER say you cannot upload. "
     "If a Whop/Gumroad key is missing, say plainly ONCE which key is missing and where to put it (Settings), then stop that one step — never refuse the whole task and never invent a product, price or upload. "
@@ -2424,6 +2476,22 @@ class Agent:
             "base_url": fb.get("base_url", "") or "https://generativelanguage.googleapis.com/v1beta/openai/",
         }
         self._apply_provider(self._primary)
+        # BUILD 31: multi-fallback rotation — the ordered brains to
+        # try: the main brain first, then Faizan's Settings list
+        # (config "rotation_models"), then the single fallback brain.
+        # The rotator's pointer is the brain the NEXT question starts
+        # on (round-robin), so the load spreads across the brains.
+        if b31 is not None:
+            self._rotation_specs = b31.build_rotation_specs(
+                self._primary, self.fallback,
+                config.get("rotation_models") or [])
+            self._rotator = b31.ModelRotator(self._rotation_specs)
+        else:
+            _rot = [self._primary]
+            if self.fallback.get("enabled", True):
+                _rot.append(self.fallback)
+            self._rotation_specs = _rot
+            self._rotator = _SimpleRotator(self._rotation_specs)
         self.on_tool = on_tool or (lambda _n, _d: None)
         # BUILD 20: silent fallback — when the main brain fails and the
         # fallback brain answers, the switch is recorded here (and
@@ -2459,6 +2527,16 @@ class Agent:
             lines = self.memory.as_prompt_lines()
             if lines:
                 prompt += " " + " ".join(lines)
+            # BUILD 30 refined — best friend: 'serious mode' is a
+            # saved preference, so the brain must know it is on.
+            # Friendly is the default (already in SYSTEM_PROMPT);
+            # only serious needs an extra line, and it must reach
+            # the brain on every chat, not just the next one.
+            mode = (self.memory.data.get("preferences") or {}).get("mode")
+            if mode == "serious":
+                prompt += (" Serious mode is ON: plain professional "
+                           "replies, no jokes, no teasing, no playful "
+                           "talk — until the user says 'friendly mode'.")
         if self.chat_history is not None:
             hlines = self.chat_history.as_prompt_lines()
             if hlines:
@@ -2484,6 +2562,23 @@ class Agent:
         self.api_key = spec.get("api_key", "")
         self.model = _migrate_model(spec.get("model", "")) or self._default_model()
         self.base_url = spec.get("base_url", "") or self._default_base()
+
+    def rotation_specs(self):
+        """The rotation brains as {provider, base_url, model} — no
+        API keys, ever. For status/debug only."""
+        return [{"provider": str(s.get("provider") or ""),
+                 "base_url": str(s.get("base_url") or ""),
+                 "model": str(s.get("model") or "")}
+                for s in (self._rotation_specs or [])]
+
+    def rotation_status(self):
+        """{"current": model at the pointer, "count": n, "models":
+        [model names]}. No API keys anywhere in the output."""
+        specs = self._rotation_specs or []
+        current = self._rotator.current() if self._rotator is not None else None
+        return {"current": str((current or {}).get("model") or "") if current else "",
+                "count": len(specs),
+                "models": [str(s.get("model") or "") for s in specs]}
 
     def _run_tool(self, name, args):
         fn, _desc, _p = TOOLS.get(name, (None, None, None))
@@ -2528,6 +2623,15 @@ class Agent:
                 self.chat_history.add("user", user_text)
             except Exception:  # noqa: BLE001
                 pass
+        # BUILD 31: start this question on the rotator's current
+        # brain (round-robin — each question starts on the next
+        # brain in the rotation). _try_spec is the brain being tried
+        # for this question; the failure walk below skips it.
+        _try_spec = None
+        if self._rotator is not None:
+            _try_spec = self._rotator.current()
+            if _try_spec is not None:
+                self._apply_provider(_try_spec)
         # BUILD 21 fast path: short everyday chat gets ONE quick
         # call (no tools, 300 tokens) instead of the full tool loop.
         # If it fails, fall through to the normal loop + fallback.
@@ -2544,9 +2648,21 @@ class Agent:
                     self.chat_summary = self.chat_history.summary
                 except Exception:  # noqa: BLE001
                     pass
+            # BUILD 31: this brain answered — the next question
+            # starts on the next brain in the rotation. (The provider
+            # is left as the brain that answered; the next chat()
+            # applies the new current brain at its start.)
+            if self._rotator is not None and _try_spec is not None:
+                self._rotator.advance_after_success(_try_spec)
             return reply
         try:
             reply = self._run_provider_loop()
+            # BUILD 31: this brain answered — the next question
+            # starts on the next brain in the rotation. (The provider
+            # is left as the brain that answered; the next chat()
+            # applies the new current brain at its start.)
+            if self._rotator is not None and _try_spec is not None:
+                self._rotator.advance_after_success(_try_spec)
         except RuntimeError as e:  # noqa: BLE001
             quota = is_quota_error(e)
             unreachable = "Could not reach the model API" in str(e)
@@ -2559,80 +2675,115 @@ class Agent:
                 return (str(spec.get("provider") or "").strip().lower(),
                         str(spec.get("base_url") or "").strip(),
                         str(spec.get("model") or "").strip())
-            if (self.fallback.get("enabled")
-                    and _spec_key(self.fallback) != _spec_key(self._primary)
-                    and (unreachable or quota or overloaded)):
-                # Main brain unusable for this message — either it can't
-                # be reached at all (e.g. no internet), its free DAILY
-                # quota is finished, or it stayed overloaded (429/500/
-                # 503) after every retry: retry this message once on the
-                # fallback brain, then restore the main one so recovery
-                # is automatic when the network/quota/load comes back.
-                # BUILD 10: overload now falls back too — before this,
-                # an overloaded main brain just stopped, even though
-                # Ollama was sitting there ready (Faizan's Python
-                # research died after 3 steps on a Groq 503, 2026-10-26).
-                if quota:
-                    note = ("Main brain's daily quota is finished — switched to "
-                            f"the fallback brain ({self.fallback['provider']}) "
-                            "for this reply.")
-                elif overloaded:
-                    note = ("Main brain is overloaded right now — switched to "
-                            f"the fallback brain ({self.fallback['provider']}) "
-                            "for this reply. I'll try the main brain again "
-                            "on your next message.")
+            # BUILD 31: rotation chain — the brains to try after this
+            # failure, in rotator order, skipping the brain just
+            # tried. Only on quota / unreachable / overload, as
+            # before: any other error surfaces plainly instead of
+            # walking the chain. Each switch is recorded silently
+            # (BUILD 20) and counts, exactly like the old single
+            # fallback switch.
+            _chain = []
+            if unreachable or quota or overloaded:
+                _seen = {_spec_key(_try_spec)} if _try_spec is not None else set()
+                for _spec in (self._rotator.try_order()
+                              if self._rotator is not None else []):
+                    _k = _spec_key(_spec)
+                    if _k in _seen:
+                        continue
+                    _seen.add(_k)
+                    _chain.append(_spec)
+            reply = None
+            _last_spec = None
+            _plain_err = None
+            _fail_quota, _fail_overloaded = quota, overloaded
+            for _spec in _chain:
+                if _fail_quota:
+                    _note = ("Main brain's daily quota is finished — switched to "
+                             f"the fallback brain ({_spec.get('provider')}) "
+                             "for this reply.")
+                elif _fail_overloaded:
+                    _note = ("Main brain is overloaded right now — switched to "
+                             f"the fallback brain ({_spec.get('provider')}) "
+                             "for this reply. I'll try the main brain again "
+                             "on your next message.")
                 else:
-                    note = (f"{self.provider} unreachable — switched to the fallback brain "
-                            f"({self.fallback['provider']}) for this reply. "
-                            "I'll try the main brain again on your next message.")
+                    _note = (f"{self.provider} unreachable — switched to the fallback brain "
+                             f"({_spec.get('provider')}) for this reply. "
+                             "I'll try the main brain again on your next message.")
                 # BUILD 20: record the switch SILENTLY — on the Agent
                 # and via the on_tool log hook — and return ONLY the
                 # fallback brain's answer. The note must never be
                 # prepended to the reply, or TORVIS speaks it aloud
                 # before every answer.
-                self.last_fallback_note = note
+                self.last_fallback_note = _note
                 self.fallback_switch_count += 1
                 try:
-                    self.on_tool("fallback_switch", note)
+                    self.on_tool("fallback_switch", _note)
                 except Exception:  # noqa: BLE001 — logging must never break a reply
                     pass
-                self._apply_provider(self.fallback)
+                self._apply_provider(_spec)
                 try:
                     reply = self._run_provider_loop()
+                    if self._rotator is not None:
+                        self._rotator.advance_after_success(_spec)
+                    break
                 except RuntimeError as e2:  # noqa: BLE001
+                    _last_spec = _spec
+                    _fail_quota = is_quota_error(e2)
+                    _fail_overloaded = is_transient_error(e2)
+                    if (_fail_quota or _fail_overloaded
+                            or "Could not reach the model API" in str(e2)):
+                        continue
+                    _plain_err = e2
+                    break
+            if reply is None:
+                if _plain_err is not None:
+                    reply = f"⚠ {_plain_err}"
+                elif _chain:
+                    # Every brain in the chain failed.
                     # The usual cause here is Ollama not actually being
                     # installed/running on this PC — the fallback is
                     # configured, but there is nothing listening on
                     # localhost:11434. Say that plainly, with both fixes,
                     # instead of a raw "Could not reach" error. BUILD 20:
                     # no fallback note prepended, no raw error dump.
-                    if self.fallback.get("provider") == "ollama":
+                    if _last_spec is not None and _last_spec.get("provider") == "ollama":
                         reply = ("The fallback brain (Ollama) failed too — "
                                  "Ollama does not look installed or running on this PC. "
                                  "Fix (free API, no Ollama, no Groq): switch your main brain to Mistral "
                                  "in Settings — provider openai, base URL "
                                  "https://api.mistral.ai/v1, model "
                                  "mistral-medium-latest, with a Mistral key from console.mistral.ai.")
+                    elif len(self._rotation_specs) > 2:
+                        reply = ("Sorry — none of the brains could answer that one. "
+                                 "The main brain was overloaded and every fallback brain "
+                                 "failed too. Please try again in a moment.")
                     else:
                         reply = ("Sorry — both brains failed on that one. "
                                  "The main brain was overloaded and the fallback brain "
                                  "could not answer either. Please try again in a moment.")
-                finally:
-                    self._apply_provider(self._primary)
-            elif quota:
-                # Daily quota finished and no fallback brain to switch
-                # to: say so plainly (this is NOT a demand spike —
-                # waiting a minute won't help), raw error as details.
-                reply = QUOTA_MESSAGE + f"\n(Details: {e})"
-            elif is_transient_error(e):
-                # Provider overload (429/500/503) that survived every
-                # retry, with no fallback brain to switch to: explain it
-                # like a human, keep the raw error as a details line.
-                # With a fallback configured, the branch above already
-                # switched to it (BUILD 10) instead of stopping here.
-                reply = OVERLOAD_MESSAGE + f"\n(Details: {e})"
-            else:
-                reply = f"⚠ {e}"
+                elif quota:
+                    # Daily quota finished and no fallback brain to switch
+                    # to: say so plainly (this is NOT a demand spike —
+                    # waiting a minute won't help), raw error as details.
+                    reply = QUOTA_MESSAGE + f"\n(Details: {e})"
+                elif is_transient_error(e):
+                    # Provider overload (429/500/503) that survived every
+                    # retry, with no fallback brain to switch to: explain it
+                    # like a human, keep the raw error as a details line.
+                    # With a fallback configured, the branch above already
+                    # switched to it (BUILD 10) instead of stopping here.
+                    reply = OVERLOAD_MESSAGE + f"\n(Details: {e})"
+                else:
+                    reply = f"⚠ {e}"
+            # BUILD 31: end on the rotator's current brain (the next
+            # brain in the round-robin), so the next question starts
+            # there. For the default [primary, fallback] rotation the
+            # pointer wraps back to the primary, as before.
+            if self._rotator is not None:
+                _nxt = self._rotator.current()
+                if _nxt is not None:
+                    self._apply_provider(_nxt)
         self.history.append({"role": "assistant", "text": reply})
         # BUILD 15: save every turn, so the next restart remembers it.
         if self.chat_history is not None:
@@ -2709,6 +2860,14 @@ class Agent:
         # history on every short chat — that payload was the main
         # reason fast chat was not fast on the free tier.
         fast_prompt = getattr(b21, "FAST_SYSTEM_PROMPT", None) or self._system_prompt()
+        # BUILD 30 refined — best friend: the fast path must respect
+        # serious mode too, or short chats would keep joking after
+        # Faizan asked for serious.
+        if (self.memory is not None
+                and (self.memory.data.get("preferences") or {}).get("mode")
+                == "serious"):
+            fast_prompt += (" Serious mode: plain and professional, "
+                            "no jokes.")
         msgs = [{"role": "system", "content": fast_prompt + b21.FAST_SYSTEM_SUFFIX}]
         for h in self.history[-getattr(b21, "FAST_HISTORY_TURNS", 4):]:
             msgs.append({"role": h["role"], "content": h["text"]})
