@@ -563,6 +563,7 @@
     <label>Fallback Provider</label><input id="setFbProvider" placeholder="openai">
     <label>Fallback Model</label><input id="setFbModel" placeholder="gemini-3.5-flash-lite">
     <label>Fallback API Key (blank = keep saved key)</label><input id="setFbApiKey" type="password" placeholder="">
+    <label>Fallback brains — one per line: provider | base_url | model | api_key (blank key = no key for that brain). Dextor tries them in order when one fails or its quota finishes, and starts each question on the next brain.</label><textarea id="rotationModels" rows="4" placeholder="openai | https://generativelanguage.googleapis.com/v1beta/openai/ | gemini-2.5-flash | "></textarea>
     <label>Voice — neural voice name (blank = best available: Ryan / Guy / Aria Online Natural)</label><input id="setVoiceName" placeholder="Microsoft Ryan Online (Natural)">
     <label>Voice pitch (0.5 – 1.5, 1.0 = natural)</label><input id="setVoicePitch" placeholder="1.0">
     <p id="calendarStatus" style="color:var(--muted);font-size:14px;line-height:1.5;">Calendar: not checked yet. Google Calendar is read-only, OAuth only — connect it in Settings (one-time Google sign-in in your own browser). Gmail: read-only, same one-time sign-in.</p>
@@ -1975,6 +1976,7 @@ $("settingsBtn").addEventListener("click", async () => {
       $("setFbProvider").value = s.fallback_provider || "";
       $("setFbModel").value = s.fallback_model || "";
       $("setApiKey").value = ""; $("setFbApiKey").value = "";
+      if (typeof s.rotation_text !== "undefined"){ $("rotationModels").value = s.rotation_text || ""; }
       $("setVoiceName").value = s.voice_name || "";
       $("setVoicePitch").value = (s.voice_pitch != null ? s.voice_pitch : 1.0);
       $("calendarStatus").textContent = "Calendar: " + (s.calendar_connected ? "connected (read-only, Google Calendar)." : "not connected yet — one-time Google sign-in in your own browser, read-only.") + " Gmail: " + (s.gmail_connected ? "connected (read-only)." : "not connected yet.");
@@ -2053,7 +2055,8 @@ $("setSaveBtn").addEventListener("click", async () => {
     voice_per_language: {urdu: $("voiceUrdu").value, english: $("voiceEnglish").value, hindi: $("voiceHindi").value},
     watched_sites: $("watchedSites").value.split("\n").map(s => s.trim()).filter(Boolean),
     fallback_provider: $("setFbProvider").value, fallback_model: $("setFbModel").value,
-    fallback_api_key: $("setFbApiKey").value
+    fallback_api_key: $("setFbApiKey").value,
+    rotation_text: $("rotationModels").value
   };
   try{
     const msg = await _api.native_save_settings(JSON.stringify(payload));
