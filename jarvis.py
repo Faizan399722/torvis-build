@@ -110,6 +110,14 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b30 = None
 
+# BUILD 31 — DEXTOR: MULTI-FALLBACK MODEL ROTATION, FALLBACK BRAINS IN
+# SETTINGS (ONE PER LINE), ROUND-ROBIN PER QUESTION, NO GROQ MAIN,
+# MISTRAL MAIN, GEMINI LITE FALLBACK
+try:
+    import jarvis_build31 as b31
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b31 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -142,6 +150,7 @@ def _config_file():
 
 
 DEFAULTS = {"provider": "anthropic", "api_key": "", "model": "", "base_url": "",
+            "rotation_models": [],
             "protected_paths": [], "voice_enabled": True,
             "voice_name_contains": "", "voice_rate": 150,
             "voice_name": "", "voice_pitch": 1.0,
@@ -2045,6 +2054,15 @@ class JsApi:
         by editing config.json by hand or in NOVA."""
         cfg = self._app.config
         fb = cfg.get("fallback") or {}
+        # BUILD 31: rotation brains for Settings — keys are NEVER
+        # shown back (blanked to ""), same as the main/fallback keys.
+        _rot = [s for s in (cfg.get("rotation_models") or [])
+                if isinstance(s, dict)]
+        _rot_blanked = [{"provider": str(s.get("provider") or ""),
+                         "base_url": str(s.get("base_url") or ""),
+                         "model": str(s.get("model") or ""),
+                         "api_key": ""} for s in _rot]
+        _rot_text = b31.format_rotation_text(_rot_blanked) if b31 is not None else ""
         return {
             "provider": str(cfg.get("provider") or ""),
             "base_url": str(cfg.get("base_url") or ""),
@@ -2055,6 +2073,8 @@ class JsApi:
             "fallback_base_url": str(fb.get("base_url") or ""),
             "fallback_model": str(fb.get("model") or ""),
             "fallback_api_key_saved": bool(fb.get("api_key")),
+            "rotation_models": _rot_blanked,
+            "rotation_text": _rot_text,
             "voice_name": str(cfg.get("voice_name") or ""),
             "voice_pitch": float(cfg.get("voice_pitch", 1.0)),
             "voice_rate": int(cfg.get("voice_rate", VOICE_RATE_DEFAULT)),
@@ -2105,6 +2125,19 @@ class JsApi:
                     fb[key.replace("fallback_", "")] = str(data[key] or "").strip()
             if str(data.get("fallback_api_key") or "").strip():
                 fb["api_key"] = str(data["fallback_api_key"]).strip()
+            # BUILD 31: rotation brains from Settings — the textarea
+            # text wins when present, else a list of spec dicts. A
+            # blank key on a line stays blank (no key is looked up
+            # for it): that brain's calls fail plainly, as the
+            # Settings label says. Keys already saved are NOT merged
+            # back in — re-type a key on its line to set it.
+            if b31 is not None:
+                if isinstance(data.get("rotation_text"), str):
+                    cfg["rotation_models"] = b31.parse_rotation_text(
+                        data["rotation_text"])
+                elif isinstance(data.get("rotation_models"), list):
+                    cfg["rotation_models"] = b31.coerce_rotation_models(
+                        data["rotation_models"])
             if "voice_name" in data:
                 cfg["voice_name"] = str(data["voice_name"] or "").strip()
             if "voice_pitch" in data:
