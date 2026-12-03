@@ -11,7 +11,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import jarvis_build30 as b30
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-HTML = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
+# BUILD 34: the character tests read the SOURCE (dextor-cat.src.html),
+# where the six part files are referenced by name. The exe loads the
+# GENERATED dextor-cat.html, which inlines three.min.js + all part
+# PNGs as base64 (see build_inline_cat.py + tests/test_build34.py),
+# so its makePart calls carry data URIs, not file names.
+HTML = (ROOT / "dextor-cat.src.html").read_text(encoding="utf-8")
 JARVIS = (ROOT / "jarvis.py").read_text(encoding="utf-8")
 BACKEND = (ROOT / "backend.py").read_text(encoding="utf-8")
 B21 = (ROOT / "jarvis_build21.py").read_text(encoding="utf-8")
