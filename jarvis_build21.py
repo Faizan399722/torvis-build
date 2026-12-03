@@ -70,9 +70,12 @@ RETRY_WAITS_21 = (1, 2)
 # heavy payload as the tool loop, minus tools. On the free Mistral tier
 # input size is the main latency driver, so fast chat now sends a
 # short prompt (~200 chars) and only the last 4 turns.
-FAST_SYSTEM_PROMPT = ("You are Dextor, the user's personal AI agent. "
-                      "Answer in 1-3 short sentences only. No tools, "
-                      "no lists, no preamble — just the answer.")
+FAST_SYSTEM_PROMPT = ("You are Dextor, the user's best-friend AI "
+                      "agent. Warm, casual, a little playful — light "
+                      "teasing is fine, never mean. 1-3 short sentences "
+                      "only. 'Serious mode' means plain and "
+                      "professional. No tools, no lists, no preamble "
+                      "— just the answer.")
 FAST_HISTORY_TURNS = 4
 
 # BUILD 24: history sent to the model is capped at the last 12 turns
@@ -322,20 +325,21 @@ def format_open_tasks(tasks, limit=3):
 def gmail_briefing_line(gmail):
     """One line about email for the startup briefing. `gmail` is the
     dict from GmailClient.fetch_latest() plus a 'connected' flag, or
-    None. Never invents mail: not connected -> say so plainly; no
-    messages -> say so; otherwise the latest subjects, max 3."""
+    None. Never invents mail. BUILD 33 (Faizan, 2026-12-03): the
+    briefing says NOTHING about Gmail unless there is actual mail
+    to report — no "not connected yet", no "connected", no "no new
+    emails". Connection status is only for an explicit status
+    check, never for startup.
+    """
     if gmail is None:
-        return ("Gmail is not connected yet — connect it in Settings "
-                "and I will read your important emails for you.")
+        return ""
     if not gmail.get("connected", True):
-        return ("Gmail is not connected yet — connect it in Settings "
-                "and I will read your important emails for you.")
+        return ""
     if not gmail.get("ok", True):
-        return ("I could not read your email just now — "
-                + str(gmail.get("error") or "Gmail failed")[:80] + ".")
+        return ""
     messages = gmail.get("messages") or []
     if not messages:
-        return "No new important emails, Sir."
+        return ""
     subjects = [str(m.get("subject") or "(no subject)").strip()
                 for m in messages[:3] if str(m.get("subject") or "").strip()]
     if not subjects:
@@ -347,8 +351,10 @@ def build_startup_briefing(last_work, tasks, reminders, meetings_text,
                            gmail, when_str=""):
     """The spoken + shown startup briefing, short (aim under 30
     seconds spoken, ~110 words). Never invents anything: every
-    section is omitted when its data is empty, except the Gmail
-    line, which always says plainly whether Gmail is connected.
+    section is omitted when its data is empty — including the Gmail
+    line, which is silent unless there is actual mail to report
+    (BUILD 33: no "not connected yet" / "connected" announcements
+    at startup, ever; Faizan, 2026-12-03).
 
     BUILD 24 fix (Faizan, 2026-11-30): old chat lines are NEVER
     spoken here. `last_work` is accepted for compatibility but
@@ -368,7 +374,9 @@ def build_startup_briefing(last_work, tasks, reminders, meetings_text,
         parts.append("Reminders due: " + "; ".join(str(r) for r in reminders[:3]) + ".")
     if meetings_text:
         parts.append(str(meetings_text).strip())
-    parts.append(gmail_briefing_line(gmail))
+    gmail_line = gmail_briefing_line(gmail)
+    if gmail_line:
+        parts.append(gmail_line)
     out = " ".join(p for p in parts if p)
     words = out.split()
     if len(words) > 120:
