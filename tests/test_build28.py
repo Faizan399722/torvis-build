@@ -109,16 +109,25 @@ class TestBuild28Moods(unittest.TestCase):
 
 class TestBuild28Wiring(unittest.TestCase):
     def test_cat_html_has_mood_and_celebrate(self):
-        # BUILD 29: the cat is a drawn SVG character standing on the
-        # window — shirt says "dox" (Dextor's own name), no pictures.
-        html = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
+        # BUILD 30, Faizan's own image (2026-12-01), cut into six
+        # articulated parts — head, body, arms, legs, tail — each
+        # moving on its own pivot. Happy gets a little bounce on
+        # the body and head, not the whole picture.
+        # BUILD 34: the character tests read the SOURCE
+        # (dextor-cat.src.html). The generated dextor-cat.html
+        # inlines the part PNGs as base64 data URIs (see
+        # build_inline_cat.py), so file names are not in it.
+        html = (ROOT / "dextor-cat.src.html").read_text(encoding="utf-8")
         self.assertIn("setMood", html)
-        self.assertIn("<svg", html)
-        self.assertIn("dox", html)
-        self.assertIn("glassesG", html)
-        self.assertIn("celebrate", html)
+        self.assertIn("three.min.js", html)
+        self.assertIn("THREE.", html)
+        self.assertIn("dextor-part-head.png", html)
+        self.assertIn("charG", html)
+        self.assertIn("bodyG.position.y = PIV.body[1] + Math.abs(Math.sin(t * 6))", html)
         self.assertIn("pop()", html)
         self.assertIn("wave()", html)
+        # The parts are textures, not <img> tags, and the old
+        # rejected picture cat is gone.
         self.assertNotIn("<img", html)
         self.assertNotIn("dextor-cat.png", html)
 
