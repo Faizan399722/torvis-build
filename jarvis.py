@@ -118,6 +118,13 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b31 = None
 
+# BUILD 32 — DEXTOR: SETTINGS IN ITS OWN WINDOW, OPENED ON STARTUP,
+# BACK CLOSES ONLY THE SETTINGS WINDOW, MINI STAYS THE DEFAULT
+try:
+    import jarvis_build32 as b32
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b32 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -168,6 +175,10 @@ DEFAULTS = {"provider": "anthropic", "api_key": "", "model": "", "base_url": "",
             "octoprint_url": "",
             "autopilot_enabled": False, "youtube_autopilot_enabled": False,
             "voice_per_language": {},
+            # BUILD 32: Settings opens in its own window when Dextor
+            # starts (Faizan, 2026-12-02). New installs get it ON; the
+            # Settings panel itself has the checkbox to turn it off.
+            "settings_auto_open": True,
             "screen_watch_enabled": False, "screen_watch_interval_sec": 90}
 VOICE_RATE_DEFAULT = 150   # BUILD 20: slower, clearer pronunciation
 # (was 165 — too fast, and fast speech is what made Urdu/Roman Urdu
@@ -255,6 +266,12 @@ def load_config():
     cfg["clap_wake_enabled"] = True
     cfg["gestures_enabled"] = True
     cfg["auto_briefing_enabled"] = bool(cfg.get("auto_briefing_enabled", True))
+    # BUILD 32: Settings window on startup — a saved False is
+    # respected (the checkbox in Settings turns it off); missing
+    # means ON, which is what Faizan asked for.
+    cfg["settings_auto_open"] = (b32.coerce_settings_auto_open(
+        cfg.get("settings_auto_open", True)) if b32 is not None
+        else bool(cfg.get("settings_auto_open", True)))
     cfg["whop_api_key"] = str(cfg.get("whop_api_key") or "")
     cfg["gumroad_access_token"] = str(cfg.get("gumroad_access_token") or "")
     cfg["voice_name_contains"] = str(cfg.get("voice_name_contains") or "")
@@ -1162,6 +1179,47 @@ class JsApi:
     """The API the HUD page sees as window.pywebview.api."""
     def __init__(self, app):
         self._app = app
+        # BUILD 32: the standalone Settings window (created hidden at
+        # startup by _create_settings_window, shown on demand). None
+        # in headless / browser-demo mode, where there is no window.
+        self._settings_window = None
+
+    def native_open_settings(self):
+        """BUILD 32: open Dextor's Settings in its own window (or bring
+        the one window forward when it is already open). Closing that
+        window never quits Dextor — it only hides the Settings window.
+        Returns {"ok": bool, "message": str} for the HUD page."""
+        win = getattr(self, "_settings_window", None)
+        if win is None:
+            return {"ok": False,
+                    "message": "Settings are only available inside DEXTOR.exe, Sir — "
+                               "in this browser demo, edit %APPDATA%\\NovaAgent\\config.json "
+                               "by hand, then restart DEXTOR."}
+        try:
+            win.show()
+            try:
+                win.restore()
+            except Exception:  # noqa: BLE001 — show alone is enough
+                pass
+        except Exception as e:  # noqa: BLE001 — never break the HUD
+            log_error("open_settings_window", e)
+            return {"ok": False,
+                    "message": "Could not open the Settings window, Sir — it is in jarvis.log."}
+        return {"ok": True, "message": "Settings window opened, Sir."}
+
+    def native_close_settings_window(self):
+        """BUILD 32: Back / Cancel / Escape / Save in the standalone
+        Settings window hides just that window. Dextor keeps running
+        — the cat, the text box and the tray icon are untouched."""
+        win = getattr(self, "_settings_window", None)
+        if win is None:
+            return False
+        try:
+            win.hide()
+        except Exception as e:  # noqa: BLE001 — best effort
+            log_error("close_settings_window", e)
+            return False
+        return True
 
     def _push_mood(self, mood):
         """BUILD 28: tell the cat window (face) and the text window
@@ -2088,6 +2146,8 @@ class JsApi:
             "clap_wake_enabled": True,
             "gestures_enabled": True,
             "auto_briefing_enabled": bool(self._app.config.get("auto_briefing_enabled", True)),
+            # BUILD 32: Settings window on startup (checkbox in Settings).
+            "settings_auto_open": bool(self._app.config.get("settings_auto_open", True)),
             "whop_api_key_saved": bool(self._app.config.get("whop_api_key")),
             "gumroad_access_token_saved": bool(self._app.config.get("gumroad_access_token")),
             "last_voice_engine": (self._app.speaker.last_voice_report()
@@ -2152,6 +2212,12 @@ class JsApi:
             cfg["gestures_enabled"] = True
             if "auto_briefing_enabled" in data:
                 cfg["auto_briefing_enabled"] = bool(data["auto_briefing_enabled"])
+            # BUILD 32: Settings window on startup — saved from the
+            # checkbox in Settings; takes effect on the next start.
+            if "settings_auto_open" in data:
+                cfg["settings_auto_open"] = (b32.coerce_settings_auto_open(
+                    data["settings_auto_open"]) if b32 is not None
+                    else bool(data["settings_auto_open"]))
             if str(data.get("whop_api_key") or "").strip():
                 cfg["whop_api_key"] = str(data["whop_api_key"]).strip()
             if str(data.get("gumroad_access_token") or "").strip():
@@ -3590,6 +3656,60 @@ class JarvisApp:
             self._tray_icon = None
 
 
+def _create_settings_window(api):
+    """BUILD 32: create the standalone Settings window, hidden.
+
+    It loads the same jarvis-hud.html with "?settings=1", so the page
+    auto-opens the Settings panel and Back closes this window. It is
+    created hidden BEFORE webview.start() (pywebview windows are made
+    up front, like the cat + text windows in mini mode) and only
+    shown on startup when settings_auto_open is on, or on demand
+    from the gear button / native_open_settings. Closing it (X, or
+    Back in the panel) hides it instead of destroying it, so it can
+    be opened again — and it never quits Dextor. Returns the window
+    or None when it could not be made (headless / no webview)."""
+    if webview is None or b32 is None:
+        return None
+    try:
+        width, height = b32.settings_window_size()
+        url = b32.settings_window_url(bundled_file("jarvis-hud.html").as_uri())
+        win = webview.create_window("Dextor — Settings", url=url,
+                                    width=width, height=height,
+                                    hidden=True, js_api=api)
+    except Exception as e:  # noqa: BLE001 — Settings stays panel-only
+        log_error("create_settings_window", e)
+        return None
+    api._settings_window = win
+
+    def _on_settings_closing():
+        # Hide, don't destroy — the window is reused next time
+        # Settings is opened. A real quit destroys it via shutdown.
+        if getattr(api._app, "_really_quit", False):
+            return True
+        try:
+            win.hide()
+        except Exception:  # noqa: BLE001
+            pass
+        return False    # veto the close — hide instead
+
+    try:
+        win.events.closing += _on_settings_closing
+    except Exception:  # noqa: BLE001 — close still works, just destroys
+        pass
+    return win
+
+
+def _maybe_auto_open_settings(api):
+    """BUILD 32: show the Settings window on startup when the flag is
+    on. Best effort — a failure here never stops Dextor opening."""
+    try:
+        if b32 is not None and b32.should_auto_open_settings(
+                getattr(api._app, "config", {}) or {}):
+            api.native_open_settings()
+    except Exception as e:  # noqa: BLE001 — Dextor opens regardless
+        log_error("auto_open_settings", e)
+
+
 def _run_window(app):
     """The HUD in its own pywebview window, maximized but NOT fullscreen,
     so the Windows taskbar stays visible (BUILD 8, approved 2026-10-26).
@@ -3599,8 +3719,17 @@ def _run_window(app):
     listening and watching from there. Returns when the window is
     really destroyed (tray Quit)."""
     hud_url = bundled_file("jarvis-hud.html").as_uri()
+    _hud_api = JsApi(app)
     window = webview.create_window("D.E.X.T.O.R.", url=hud_url,
-                                   js_api=JsApi(app), fullscreen=False)
+                                   js_api=_hud_api, fullscreen=False)
+    # BUILD 32: Settings gets its own window (created hidden, shown
+    # on startup when settings_auto_open is on). The full HUD itself
+    # is unchanged — the gear button opens that same window.
+    _create_settings_window(_hud_api)
+    try:
+        window.events.shown += lambda: _maybe_auto_open_settings(_hud_api)
+    except Exception:  # noqa: BLE001 — auto-open is optional
+        pass
 
     def _maximize_on_shown():
         # Best effort: fullscreen=False alone already keeps the taskbar
@@ -3693,7 +3822,8 @@ def _run_mini(app):
     text_url = bundled_file("dextor-mini.html").as_uri()
     api = JsApi(app)
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
-                                frameless=True, on_top=True, js_api=api)
+                                frameless=True, on_top=True, transparent=True,
+                                js_api=api)
     text = webview.create_window("Dextor — text", url=text_url, width=340,
                                  height=150, frameless=True, on_top=True,
                                  js_api=api)
@@ -3733,6 +3863,14 @@ def _run_mini(app):
         pass
     api._cat_window = cat
     api._text_window = text
+    # BUILD 32: Settings gets its own window (created hidden, shown
+    # on startup when settings_auto_open is on). Mini mode itself is
+    # unchanged — still only the cat + text box, never the full HUD.
+    _create_settings_window(api)
+    try:
+        text.events.shown += lambda: _maybe_auto_open_settings(api)
+    except Exception:  # noqa: BLE001 — auto-open is optional
+        pass
 
     # BUILD 30: Dextor opens ASLEEP. The sleep state lives on the
     # api so native_chat, the teleport loop and the idle watch all
