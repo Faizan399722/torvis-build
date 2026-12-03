@@ -125,6 +125,13 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b32 = None
 
+# BUILD 33 — DEXTOR: SETTINGS WINDOW LOADS (HASH FLAG), TRAY QUIT
+# WORKS IN MINI MODE, NO CONNECTION-STATUS ANNOUNCEMENTS AT STARTUP
+try:
+    import jarvis_build33 as b33
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b33 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -2694,8 +2701,11 @@ class JarvisApp:
     def startup_briefing(self):
         """BUILD 21: the automatic briefing spoken + shown once per
         startup — last work, open tasks, due reminders, today's
-        meetings, and latest emails (or a plain 'Gmail not connected
-        yet' line — never invented mail). Short, under ~30 seconds."""
+        meetings, and latest emails. Short, under ~30 seconds.
+        BUILD 33: no connection-status announcements at startup —
+        when Gmail or the calendar is not connected, that section
+        is simply silent; only real tasks, reminders, meetings
+        and emails are spoken."""
         if b21 is None:
             return self.morning_briefing()
         from datetime import datetime
@@ -2705,9 +2715,12 @@ class JarvisApp:
         meetings_text = ""
         if b15 is not None and self.calendar is not None:
             res = self.calendar.fetch_today_events()
-            meetings_text = b15.format_todays_schedule(
-                res["events"] if res.get("ok") else [], datetime.now().date(),
-                bool(res.get("ok")))
+            # BUILD 33 (Faizan, 2026-12-03): when the calendar is
+            # not connected, say NOTHING about it at startup.
+            # Meetings are only mentioned when they were fetched.
+            if res.get("ok"):
+                meetings_text = b15.format_todays_schedule(
+                    res["events"], datetime.now().date(), True)
         gmail = None
         if self.gmail is not None:
             try:
@@ -4179,6 +4192,23 @@ def _run_mini(app):
                 pass
 
     threading.Thread(target=_button_watch, daemon=True).start()
+    # BUILD 33: tray Quit in mini mode. Before this, _run_mini never
+    # set app._on_quit, so the tray "Quit DEXTOR" menu only set the
+    # stop event and nothing destroyed the windows — webview.start()
+    # never returned and the process stayed alive (Faizan, 2026-12-03:
+    # quit from the tray did nothing, even tried several times).
+    # Mirror _run_window: shutdown() first (sets _really_quit so the
+    # Settings window's close veto lets the destroy through), then
+    # destroy the cat, text and Settings windows.
+    def _quit_mini():
+        app.shutdown()
+        for _w in (cat, text, getattr(api, "_settings_window", None)):
+            try:
+                if _w is not None:
+                    _w.destroy()
+            except Exception:  # noqa: BLE001 — one window failing
+                pass           # must not block the others
+    app._on_quit = _quit_mini
     webview.start()
     app.shutdown()
 
