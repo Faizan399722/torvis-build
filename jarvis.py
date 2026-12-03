@@ -132,6 +132,20 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b33 = None
 
+# BUILD 34 — DEXTOR: SELF-CONTAINED CAT PAGE (three.min.js + ALL
+# PART PNGs INLINED AS BASE64, NO file:// RESOURCE TO FAIL ON)
+try:
+    import jarvis_build34 as b34
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b34 = None
+
+# BUILD 35 — DEXTOR: ELEVENLABS VOICE (Faizan's own ElevenLabs
+# voice speaks Dextor's replies when his API key is set)
+try:
+    import jarvis_build35 as b35
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b35 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -1229,6 +1243,17 @@ class JsApi:
         return True
 
     def _push_mood(self, mood):
+        """BUILD 34: fire-and-forget on a daemon thread — a stuck
+        cat window (evaluate_js blocking on a broken renderer)
+        must never block the chat; the reply would stay "…"
+        forever. The mood push is a UI notification, no caller
+        uses its return value."""
+        if b34 is not None:
+            b34.fire_and_forget(lambda: self._push_mood_now(mood))
+        else:
+            self._push_mood_now(mood)
+
+    def _push_mood_now(self, mood):
         """BUILD 28: tell the cat window (face) and the text window
         (voice) which mood Dextor is in. The cat also grows/shrinks
         with the feeling — happy is bigger, sad is smaller, like the
@@ -1257,6 +1282,15 @@ class JsApi:
                 pass
 
     def _push_sleep(self, asleep):
+        """BUILD 34: fire-and-forget on a daemon thread — same
+        reason as _push_mood: a stuck cat window must never block
+        the chat (the "wake up" reply would stay "…" forever)."""
+        if b34 is not None:
+            b34.fire_and_forget(lambda: self._push_sleep_now(asleep))
+        else:
+            self._push_sleep_now(asleep)
+
+    def _push_sleep_now(self, asleep):
         """BUILD 30: tell the cat window Dextor is asleep (Zzz, head
         drooped, eyes closed) or awake (wake-up stretch, then
         normal). Best effort — a missing cat window simply means the
@@ -1807,6 +1841,30 @@ class JsApi:
             log_error("native_speak_fallback", e)
             return False
 
+    def native_speak_elevenlabs(self, text):
+        """BUILD 35: the text box / HUD call this first when Dextor
+        speaks. Returns an audio data URI (MP3, base64) for
+        Faizan's ElevenLabs voice, or "" when there is no API key
+        or the call fails — the page then falls back to the Windows
+        voice, so Dextor never goes silent. The API key comes from
+        his own PC's config (never from the code or the repo)."""
+        try:
+            if b35 is None:
+                return ""
+            cfg = self._app.config
+            api_key = str(cfg.get("elevenlabs_api_key") or "").strip()
+            if not api_key:
+                return ""
+            voice_id = str(cfg.get("elevenlabs_voice_id")
+                           or b35.ELEVENLABS_VOICE_ID).strip()
+            audio = b35.fetch_elevenlabs_audio(api_key, voice_id, text)
+            if not audio:
+                return ""
+            return b35.audio_data_uri(audio)
+        except Exception as e:  # noqa: BLE001
+            log_error("native_speak_elevenlabs", e)
+            return ""
+
     def native_morning_briefing(self):
         """BUILD 14 morning briefing, from memory + due reminders."""
         try:
@@ -2156,6 +2214,13 @@ class JsApi:
             # BUILD 32: Settings window on startup (checkbox in Settings).
             "settings_auto_open": bool(self._app.config.get("settings_auto_open", True)),
             "whop_api_key_saved": bool(self._app.config.get("whop_api_key")),
+            # BUILD 35: ElevenLabs key saved? (the key itself is
+            # never shown back) + the voice ID Dextor speaks with.
+            "elevenlabs_api_key_saved": bool(
+                self._app.config.get("elevenlabs_api_key")),
+            "elevenlabs_voice_id": str(
+                self._app.config.get("elevenlabs_voice_id")
+                or (b35.ELEVENLABS_VOICE_ID if b35 is not None else "")),
             "gumroad_access_token_saved": bool(self._app.config.get("gumroad_access_token")),
             "last_voice_engine": (self._app.speaker.last_voice_report()
                                   if hasattr(self._app.speaker, "last_voice_report")
@@ -2227,6 +2292,14 @@ class JsApi:
                     else bool(data["settings_auto_open"]))
             if str(data.get("whop_api_key") or "").strip():
                 cfg["whop_api_key"] = str(data["whop_api_key"]).strip()
+            # BUILD 35: ElevenLabs API key (blank = keep saved key).
+            # The key stays on his PC only, never in the code/repo.
+            if str(data.get("elevenlabs_api_key") or "").strip():
+                cfg["elevenlabs_api_key"] = str(
+                    data["elevenlabs_api_key"]).strip()
+            if str(data.get("elevenlabs_voice_id") or "").strip():
+                cfg["elevenlabs_voice_id"] = str(
+                    data["elevenlabs_voice_id"]).strip()
             if str(data.get("gumroad_access_token") or "").strip():
                 cfg["gumroad_access_token"] = str(data["gumroad_access_token"]).strip()
             # Refresh the backend's account keys after a key change.
