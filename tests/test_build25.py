@@ -60,13 +60,22 @@ class TestBuild25Mini(unittest.TestCase):
         self.assertLessEqual(b25.ROAM_MAX_SECONDS, 30)
 
     def test_mini_pages_exist_and_are_original(self):
-        cat = Path("dextor-cat.html").read_text(encoding="utf-8")
-        # BUILD 29: the cat is a drawn SVG character standing on the
-        # window — shirt says "dox" (Dextor's own name), no pictures.
-        self.assertIn("<svg", cat)
+        # BUILD 34: this test is about OUR content (no Dexter
+        # branding, a real 3D character, no pictures) — it reads
+        # the SOURCE, because the generated dextor-cat.html
+        # inlines the third-party three.min.js library, whose
+        # minified code legitimately contains "dex" inside words
+        # like "index".
+        cat = Path("dextor-cat.src.html").read_text(encoding="utf-8")
+        # BUILD 30 3D: the cat is a real 3D character built live
+        # from Three.js shapes — shirt says "dox" (Dextor's own
+        # name), no pictures, no copied art.
+        self.assertIn("three.min.js", cat)
+        self.assertIn("THREE.", cat)
         self.assertIn("dox", cat)
         self.assertIn("Dextor", cat)
         self.assertNotIn("<img", cat)
+        self.assertNotIn("<svg", cat)
         self.assertNotIn("dex\"", cat.lower())
         self.assertNotIn('src="http', cat)  # no copied image, self-drawn only
         self.assertNotIn('href="http', cat)
