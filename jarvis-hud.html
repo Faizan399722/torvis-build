@@ -579,6 +579,8 @@
     <label><input type="checkbox" id="settingsAutoOpenChk" checked style="width:auto;"> Open Settings window when Dextor starts — the Settings window opens alongside Dextor, and going back from it closes only that window (Dextor keeps running)</label>
     <label>Whop API key (blank = keep saved key) — from your Whop Dashboard &gt; Developer. TORVIS uses it to list, create and upload to your Whop products straight from the H: drive, no browser file picker.</label><input id="whopApiKey" type="password" placeholder="">
     <label>Gumroad access token (blank = keep saved token) — from Gumroad Settings &gt; Advanced &gt; Applications. TORVIS uses it to list, create and upload to your Gumroad products straight from the H: drive.</label><input id="gumroadToken" type="password" placeholder="">
+    <label>ElevenLabs API key (blank = keep saved key) — from ElevenLabs &gt; profile &gt; API Keys. Only Text-to-Speech permission is needed. When it is set, Dextor speaks in your ElevenLabs voice instead of the Windows voice; when it is blank, the Windows voice speaks.</label><input id="elevenlabsApiKey" type="password" placeholder="">
+    <label>ElevenLabs voice ID — the voice Dextor speaks with (yours is already filled in; only change it if you pick another ElevenLabs voice).</label><input id="elevenlabsVoiceId" type="text" placeholder="">
     <label>Full autopilot — off by default, only you turn it on here. When it is on, TORVIS does NOT ask for confirm before doing things on your own PC and your own accounts. Posts and installs are hard to undo. The protected list, own-stuff-only, no-pay and no-delete-outside-H: limits still apply when it is on.</label>
     <div class="row"><button class="secondary" id="autopilotToggleBtn">🤖 AUTOPILOT: OFF</button><button class="secondary" id="ytAutopilotToggleBtn">▶️ YOUTUBE AUTOPILOT: OFF</button></div>
     <label>Voice per language — the native voice for each language (blank = best matching installed voice; ur-PK for Urdu/Roman Urdu)</label>
@@ -785,7 +787,29 @@ function stopSpeaking(){
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 /* BUILD 14: a brain reply is spoken by the HUD immediately (primary).
    If speechSynthesis is missing, the Python pyttsx3 backup speaks it. */
+/* BUILD 35: ElevenLabs voice first — the API returns an audio
+   data URI for Faizan's ElevenLabs voice; the page plays it.
+   No key, or any failure, falls back to the Windows voice
+   (speak) and then the pyttsx3 backup. */
+async function speakElevenlabsReply(api, reply){
+  try{
+    if (!api || typeof api.native_speak_elevenlabs !== "function") return false;
+    const uri = await api.native_speak_elevenlabs(String(reply));
+    if (!uri) return false;
+    state.speaking = true; setStateLabel();
+    const audio = new Audio(uri);
+    await new Promise((resolve) => {
+      audio.onended = resolve;
+      audio.onerror = resolve;
+      audio.play().catch(resolve);
+      setTimeout(resolve, Math.max(15000, String(reply).length * 120));
+    });
+    state.speaking = false; setStateLabel();
+    return true;
+  }catch(e){ state.speaking = false; try{ setStateLabel(); }catch(e2){} return false; }
+}
 async function speakReply(api, reply){
+  if (await speakElevenlabsReply(api, reply)) return;
   const ok = speak(String(reply));
   if (!ok && api && typeof api.native_speak_fallback === "function"){
     try{ await api.native_speak_fallback(String(reply)); }catch(e){}
@@ -1996,7 +2020,8 @@ async function openSettingsPanel(){
       state.gestures = true; paintGestureChip(true);
       if (typeof s.auto_briefing_enabled !== "undefined"){ $("autoBriefingChk").checked = !!s.auto_briefing_enabled; }
       if (typeof s.settings_auto_open !== "undefined"){ $("settingsAutoOpenChk").checked = !!s.settings_auto_open; }
-      $("whopApiKey").value = ""; $("gumroadToken").value = "";
+      $("whopApiKey").value = ""; $("gumroadToken").value = ""; $("elevenlabsApiKey").value = "";
+      if (typeof s.elevenlabs_voice_id !== "undefined" && s.elevenlabs_voice_id){ $("elevenlabsVoiceId").value = s.elevenlabs_voice_id; }
       if (typeof s.hud_mode !== "undefined"){ state.hudMode = !!s.hud_mode; paintHudModeChip(state.hudMode); }
       if (typeof s.octoprint_url !== "undefined"){ $("octoprintUrl").value = s.octoprint_url || ""; }
       if (typeof s.autopilot_enabled !== "undefined"){ state.autopilot = !!s.autopilot_enabled; paintAutopilotChip(state.autopilot); }
@@ -2088,6 +2113,7 @@ $("setSaveBtn").addEventListener("click", async () => {
     auto_briefing_enabled: $("autoBriefingChk").checked,
     settings_auto_open: $("settingsAutoOpenChk").checked,
     whop_api_key: $("whopApiKey").value, gumroad_access_token: $("gumroadToken").value,
+    elevenlabs_api_key: $("elevenlabsApiKey").value, elevenlabs_voice_id: $("elevenlabsVoiceId").value,
     hud_mode: state.hudMode,
     octoprint_url: $("octoprintUrl").value,
     autopilot_enabled: state.autopilot, youtube_autopilot_enabled: state.youtubeAutopilot,
