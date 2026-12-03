@@ -36,6 +36,24 @@
     </div>
   </div>
 <script>
+  // BUILD 25 — the $ helper (get element by id) and the voice.
+  // BUILD 30 refined: both were lost in the BUILD 28 edit of this
+  // file, which broke the SEND button and the voice in the BUILD 29
+  // exe. Restored here, with lip-sync hooks: the voice tells the
+  // cat window when it starts and stops, so his mouth moves only
+  // while he is really talking.
+  const $ = id => document.getElementById(id);
+  // BUILD 30 refined — best friend: greet him when Dextor opens,
+  // and ask how his day was. (Python overwrites this with a
+  // "missed you" line if he was away a long time.)
+  (function greet() {
+    const h = new Date().getHours();
+    const g = h < 12 ? "Good morning, Sir — how's your day going so far?"
+      : h < 17 ? "Good afternoon, Sir — how's your day going?"
+      : h < 22 ? "Good evening, Sir — how was your day?"
+      : "Up late, Sir? How was your day?";
+    $("reply").textContent = g + " Type below — I'm listening.";
+  })();
   // BUILD 28 — moods. Python calls setMood(...) after every reply;
   // the voice follows the feeling: happy is brighter, angry is
   // slower and lower, sad is soft and slow.
@@ -67,6 +85,36 @@
     $("reply").textContent = text;
     speak(text);
   }
+  // BUILD 35: ElevenLabs voice first — Python returns an audio
+  // data URI for Faizan's ElevenLabs voice (his API key is on
+  // his PC only); the page plays it, and the mouth flaps via
+  // speaking_started/ended exactly like the Windows voice. No
+  // key, or any failure, falls back to speechSynthesis.
+  let _elAudio = null;
+  function stopElevenlabs() {
+    if (_elAudio) { try { _elAudio.pause(); } catch (e) {} _elAudio = null; }
+  }
+  async function speakElevenlabs(text) {
+    try {
+      const api = window.pywebview && window.pywebview.api;
+      if (!api || typeof api.native_speak_elevenlabs !== "function") return false;
+      const uri = await api.native_speak_elevenlabs(text);
+      if (!uri) return false;
+      try { api.speaking_started(); } catch (e) {}
+      const audio = new Audio(uri);
+      _elAudio = audio;
+      const done = () => { if (_elAudio === audio) _elAudio = null; try { api.speaking_ended(); } catch (e) {} };
+      audio.onended = done;
+      audio.onerror = done;
+      await audio.play();
+      return true;
+    } catch (e) { return false; }
+  }
+  async function speak(text) {
+    try { stopElevenlabs(); } catch (e) {}
+    try {
+      if (await speakElevenlabs(text)) return;
+    } catch (e) {}
     try {
       if ("speechSynthesis" in window) {
         speechSynthesis.cancel();
@@ -75,6 +123,12 @@
         u.rate = tone[0]; u.pitch = tone[1]; u.volume = 1;
         const v = pickVoice();
         if (v) u.voice = v;
+        // BUILD 30 refined — lip-sync: tell the cat window when
+        // the voice starts and stops, so his mouth flaps only
+        // while he is really talking.
+        u.onstart = () => { try { window.pywebview.api.speaking_started(); } catch (e) {} };
+        u.onend = () => { try { window.pywebview.api.speaking_ended(); } catch (e) {} };
+        u.onerror = () => { try { window.pywebview.api.speaking_ended(); } catch (e) {} };
         speechSynthesis.speak(u);
       }
     } catch (e) {}
