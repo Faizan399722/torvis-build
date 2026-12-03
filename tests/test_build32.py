@@ -1,7 +1,7 @@
 """BUILD 32 tests — Settings in its own window, opened on startup.
 
 Run:  python3 -m unittest discover -s tests -v
-Covers: the "?settings=1" window URL (build + detect), the
+Covers: the "#settings=1" window URL (build + detect), the
 settings_auto_open flag (default ON, saved False respected, string
 values from a hand-edited config), one Settings window only (open
 again = focus, never a second window), and Back closing only the
@@ -30,22 +30,29 @@ class TestMarker(unittest.TestCase):
 
 
 class TestSettingsWindowUrl(unittest.TestCase):
-    def test_appends_flag(self):
+    def test_appends_flag_as_hash(self):
+        # BUILD 33: hash fragment, not a query — a file:// URL with
+        # "?settings=1" fails to load (ERR_FILE_NOT_FOUND).
         url = b32.settings_window_url("file:///x/jarvis-hud.html")
-        self.assertEqual(url, "file:///x/jarvis-hud.html?settings=1")
+        self.assertEqual(url, "file:///x/jarvis-hud.html#settings=1")
 
-    def test_existing_query_uses_ampersand(self):
+    def test_existing_query_keeps_hash_flag(self):
         url = b32.settings_window_url("file:///x/jarvis-hud.html?x=1")
-        self.assertEqual(url, "file:///x/jarvis-hud.html?x=1&settings=1")
+        self.assertEqual(url, "file:///x/jarvis-hud.html?x=1#settings=1")
 
     def test_already_flagged_is_unchanged(self):
-        url = "file:///x/jarvis-hud.html?settings=1"
+        url = "file:///x/jarvis-hud.html#settings=1"
         self.assertEqual(b32.settings_window_url(url), url)
+        old = "file:///x/jarvis-hud.html?settings=1"
+        self.assertEqual(b32.settings_window_url(old), old)
 
     def test_empty_is_empty(self):
         self.assertEqual(b32.settings_window_url(""), "")
 
     def test_detects_settings_window(self):
+        self.assertTrue(b32.is_settings_window_url(
+            "file:///x/jarvis-hud.html#settings=1"))
+        # Old query form is still detected (backward compatibility).
         self.assertTrue(b32.is_settings_window_url(
             "file:///x/jarvis-hud.html?settings=1"))
         self.assertTrue(b32.is_settings_window_url(
@@ -61,6 +68,8 @@ class TestSettingsWindowUrl(unittest.TestCase):
         # "settings=1" as a folder name must not count.
         self.assertFalse(b32.is_settings_window_url(
             "file:///settings=1/jarvis-hud.html"))
+        self.assertFalse(b32.is_settings_window_url(
+            "file:///x/jarvis-hud.html#settings=1x"))
 
 
 class TestAutoOpenFlag(unittest.TestCase):
