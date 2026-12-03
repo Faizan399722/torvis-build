@@ -547,6 +547,7 @@
 <div id="settingsPanel">
   <div id="settingsBox">
     <h2>⚙ DEXTOR SETTINGS — BRAIN</h2>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 32 — DEXTOR: SETTINGS IN ITS OWN WINDOW — OPENS WITH DEXTOR ON STARTUP, BACK CLOSES ONLY THE SETTINGS WINDOW, DEXTOR KEEPS RUNNING, MINI STAYS THE DEFAULT — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 26 — DEXTOR: MINI IS THE DEFAULT — DOUBLE-CLICK OPENS THE FLOATING CAT + TEXT BOX ONLY, FULL HUD ONLY WITH "full", NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 24 — DEXTOR: RENAMED FROM TORVIS, WAKE WORD DEXTOR, TORVIS + JARVIS AS LEGACY ALIASES, BUILD 23 STREAMER COPILOT KEPT, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 23 — TORVIS: DEXTER-STYLE STREAMER COPILOT, WAKE + GO-LIVE + NEWS + EMAIL DRAFT + DISCORD + OVERLAY + POLL + MODERATION, HUMAN-LIKE SHORT REPLIES, NO GROQ, NO OLLAMA, MISTRAL MAIN, GEMINI LITE FALLBACK — if you do NOT see this line, you are still on an old exe, rebuild again.</p>
@@ -575,6 +576,7 @@
     <label>3D printer — hook only (OctoPrint URL, blank = no printer connected)</label><input id="octoprintUrl" placeholder="http://192.168.1.50:5000">
     <p id="build18Status" style="color:var(--muted);font-size:14px;line-height:1.5;margin-top:8px;">Clap wake, gestures and camera are always on. No 3D printer connected — add an OctoPrint URL above if you have one. Minimising stays in the taskbar AND the tray — click the taskbar icon to bring TORVIS back.</p>
     <label><input type="checkbox" id="autoBriefingChk" checked style="width:auto;"> Automatic briefing on startup — when TORVIS opens, it reminds you about your last tasks, due reminders and important emails (Settings only, no HUD button)</label>
+    <label><input type="checkbox" id="settingsAutoOpenChk" checked style="width:auto;"> Open Settings window when Dextor starts — the Settings window opens alongside Dextor, and going back from it closes only that window (Dextor keeps running)</label>
     <label>Whop API key (blank = keep saved key) — from your Whop Dashboard &gt; Developer. TORVIS uses it to list, create and upload to your Whop products straight from the H: drive, no browser file picker.</label><input id="whopApiKey" type="password" placeholder="">
     <label>Gumroad access token (blank = keep saved token) — from Gumroad Settings &gt; Advanced &gt; Applications. TORVIS uses it to list, create and upload to your Gumroad products straight from the H: drive.</label><input id="gumroadToken" type="password" placeholder="">
     <label>Full autopilot — off by default, only you turn it on here. When it is on, TORVIS does NOT ask for confirm before doing things on your own PC and your own accounts. Posts and installs are hard to undo. The protected list, own-stuff-only, no-pay and no-delete-outside-H: limits still apply when it is on.</label>
@@ -1965,7 +1967,11 @@ $("camTestBtn").addEventListener("click", async () => {
   }
   $("camStatus").textContent = state.camera ? "Camera test: the preview is live — the camera is working." : "Camera test: the camera is off — turn it on first.";
 });
-$("settingsBtn").addEventListener("click", async () => {
+/* BUILD 32: the standalone Settings window loads this page with
+   "?settings=1" — it auto-opens the panel on load, and Back closes
+   the window itself (see closeSettingsPanel), not just the panel. */
+const IS_SETTINGS_WINDOW = new URLSearchParams(location.search).get("settings") === "1";
+async function openSettingsPanel(){
   const _api = nativeApi();
   if (_api && typeof _api.native_get_settings === "function"){
     try{
@@ -1986,6 +1992,7 @@ $("settingsBtn").addEventListener("click", async () => {
       state.clapWake = true; paintClapChip(true);
       state.gestures = true; paintGestureChip(true);
       if (typeof s.auto_briefing_enabled !== "undefined"){ $("autoBriefingChk").checked = !!s.auto_briefing_enabled; }
+      if (typeof s.settings_auto_open !== "undefined"){ $("settingsAutoOpenChk").checked = !!s.settings_auto_open; }
       $("whopApiKey").value = ""; $("gumroadToken").value = "";
       if (typeof s.hud_mode !== "undefined"){ state.hudMode = !!s.hud_mode; paintHudModeChip(state.hudMode); }
       if (typeof s.octoprint_url !== "undefined"){ $("octoprintUrl").value = s.octoprint_url || ""; }
@@ -2016,8 +2023,29 @@ $("settingsBtn").addEventListener("click", async () => {
   $("settingsPanel").style.position = "fixed";
   $("settingsPanel").style.display = "flex";
   document.body.classList.add("settings-open");
+}
+/* BUILD 32: the gear opens the same standalone Settings window
+   (or brings it forward when it is already open). If there is no
+   native window to open — the browser demo — fall back to the
+   in-HUD panel, exactly as before. */
+$("settingsBtn").addEventListener("click", async () => {
+  const _api = nativeApi();
+  if (_api && typeof _api.native_open_settings === "function"){
+    try{ const r = await _api.native_open_settings(); if (r && r.ok){ return; } }catch(e){}
+  }
+  await openSettingsPanel();
 });
 function closeSettingsPanel(){
+  /* BUILD 32: in the standalone Settings window, Back / Cancel /
+     Escape / backdrop closes the WINDOW (Dextor keeps running —
+     the cat, text box and tray icon are untouched). In the full HUD
+     it only closes the panel, as before. */
+  if (IS_SETTINGS_WINDOW){
+    const _api = nativeApi();
+    if (_api && typeof _api.native_close_settings_window === "function"){
+      try{ _api.native_close_settings_window(); }catch(e){}
+    }
+  }
   // BUG FIX: opening the panel sets an INLINE style.display="flex".
   // Merely removing the "open" class did NOT clear that inline style,
   // so the panel stayed visible and the only way out looked like
@@ -2037,6 +2065,13 @@ $("testVoiceBtn").addEventListener("click", async () => {
 });
 $("settingsPanel").addEventListener("click", (e) => { if (e.target === $("settingsPanel")) closeSettingsPanel(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape"){ closeSettingsPanel(); } });
+/* BUILD 32: the standalone Settings window opens its panel as soon
+   as the page is ready — the window IS the Settings window, so there
+   is no HUD to look at first. */
+if (IS_SETTINGS_WINDOW){
+  window.addEventListener("pywebviewready", () => { openSettingsPanel(); });
+  setTimeout(() => { if (!$("settingsPanel").classList.contains("open")){ openSettingsPanel(); } }, 300);
+}
 $("setSaveBtn").addEventListener("click", async () => {
   const _api = nativeApi();
   if (!_api || typeof _api.native_save_settings !== "function"){
@@ -2048,6 +2083,7 @@ $("setSaveBtn").addEventListener("click", async () => {
     api_key: $("setApiKey").value,
     voice_name: $("setVoiceName").value, voice_pitch: $("setVoicePitch").value,
     auto_briefing_enabled: $("autoBriefingChk").checked,
+    settings_auto_open: $("settingsAutoOpenChk").checked,
     whop_api_key: $("whopApiKey").value, gumroad_access_token: $("gumroadToken").value,
     hud_mode: state.hudMode,
     octoprint_url: $("octoprintUrl").value,
@@ -2062,8 +2098,10 @@ $("setSaveBtn").addEventListener("click", async () => {
     const msg = await _api.native_save_settings(JSON.stringify(payload));
     $("setStatus").textContent = msg;
     await typeLine(msg, "ai");
-    // Close immediately, in TORVIS itself — no window close, no tray
-    // quit, no restart. The saved brain is used on the next message.
+    // Close immediately — in the full HUD that closes the panel, in
+    // the standalone Settings window (BUILD 32) it closes just that
+    // window. Never a tray quit, never a restart. The saved brain is
+    // used on the next message.
     closeSettingsPanel();
   }catch(e){ $("setStatus").textContent = "Settings not saved, Sir."; }
 });
