@@ -19,7 +19,7 @@ its own pywebview window that reuses the exact same panel, fields
 and save path — nothing is duplicated, no field is re-implemented.
 
 How it works:
-- The Settings window loads jarvis-hud.html with "?settings=1".
+- The Settings window loads jarvis-hud.html with "#settings=1".
   The page auto-opens the Settings panel on load in that mode, and
   Back / Cancel / Escape / clicking the backdrop / Save / the window
   X all close just the Settings window — Dextor keeps running (the
@@ -58,8 +58,14 @@ BUILD32_MARKER = ("BUILD 32 — SETTINGS IN ITS OWN WINDOW: OPENS WITH "
                   "WINDOW, DEXTOR KEEPS RUNNING, ONE SETTINGS WINDOW "
                   "ONLY, MINI STAYS THE DEFAULT, NO FULL HUD ON STARTUP")
 
-# The query flag the Settings window's page URL carries, so the page
+# The flag the Settings window's page URL carries, so the page
 # knows to auto-open the panel and to close the window on Back.
+# It rides as a HASH fragment ("#settings=1"), NOT a query
+# ("?settings=1"): a file:// URL with a query fails to load on
+# Faizan's PC (WebView2 shows ERR_FILE_NOT_FOUND for
+# jarvis-hud.html?settings=1, 2026-12-03), while the same file
+# without a query loads fine. A fragment is never part of the file
+# lookup, so the page always loads, and JS reads location.hash.
 SETTINGS_URL_FLAG = "settings=1"
 
 # Settings window size: the panel is min(520px, 92vw) wide, so the
@@ -71,16 +77,16 @@ SETTINGS_WINDOW_HEIGHT = 840
 def settings_window_url(base_uri):
     """Append the settings flag to a jarvis-hud.html file URI.
 
-    "jarvis-hud.html" -> "jarvis-hud.html?settings=1". A base URI
-    that already carries the flag is returned unchanged.
+    "jarvis-hud.html" -> "jarvis-hud.html#settings=1". A base URI
+    that already carries the flag is returned unchanged. The flag
+    is a hash fragment, not a query — see SETTINGS_URL_FLAG.
     """
     base = str(base_uri or "")
     if not base:
         return ""
     if "settings=1" in base:
         return base
-    sep = "&" if "?" in base else "?"
-    return base + sep + SETTINGS_URL_FLAG
+    return base + "#" + SETTINGS_URL_FLAG
 
 
 def is_settings_window_url(url):
@@ -88,7 +94,13 @@ def is_settings_window_url(url):
     text = str(url or "")
     if not text:
         return False
-    # Query part only — a "settings=1" inside a file path is not a flag.
+    # Hash fragment first (the current form), then the old query
+    # form for backward compatibility — a "settings=1" inside a
+    # file path is not a flag either way.
+    frag = text.split("#", 1)[1] if "#" in text else ""
+    if any(part.strip() == SETTINGS_URL_FLAG
+           for part in frag.split("&")):
+        return True
     query = text.split("?", 1)[1] if "?" in text else ""
     query = query.split("#", 1)[0]
     return any(part.strip() == SETTINGS_URL_FLAG
