@@ -1968,9 +1968,12 @@ $("camTestBtn").addEventListener("click", async () => {
   $("camStatus").textContent = state.camera ? "Camera test: the preview is live — the camera is working." : "Camera test: the camera is off — turn it on first.";
 });
 /* BUILD 32: the standalone Settings window loads this page with
-   "?settings=1" — it auto-opens the panel on load, and Back closes
-   the window itself (see closeSettingsPanel), not just the panel. */
-const IS_SETTINGS_WINDOW = new URLSearchParams(location.search).get("settings") === "1";
+   "#settings=1" — it auto-opens the panel on load, and Back closes
+   the window itself (see closeSettingsPanel), not just the panel.
+   Hash, not "?settings=1": a query on a file:// URL fails to load
+   (ERR_FILE_NOT_FOUND, 2026-12-03). The old query form is still
+   accepted, so an older link keeps working. */
+const IS_SETTINGS_WINDOW = new URLSearchParams(location.search).get("settings") === "1" || new URLSearchParams((location.hash || "").slice(1)).get("settings") === "1";
 async function openSettingsPanel(){
   const _api = nativeApi();
   if (_api && typeof _api.native_get_settings === "function"){
