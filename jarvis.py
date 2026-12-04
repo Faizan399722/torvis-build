@@ -146,6 +146,14 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b35 = None
 
+# BUILD 36 — DEXTOR: TRULY TRANSPARENT CAT WINDOW (DWM forced),
+# NO POP ON TELEPORT ARRIVAL, FULLY AUTONOMOUS MOVEMENT
+# (click hook removed)
+try:
+    import jarvis_build36 as b36
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b36 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -3909,6 +3917,26 @@ def _run_mini(app):
     api = JsApi(app)
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
                                 frameless=True, on_top=True, transparent=True,
+                                # BUILD 36 (Faizan, 2026-12-04: the cat
+                                # window opened as a WHITE box and the
+                                # white character was invisible against
+                                # it): background_color defaults to
+                                # white ('#FFFFFF') in pywebview, and
+                                # that white wins when the transparent
+                                # handling does not take effect. Black
+                                # is the DWM transparent key — with
+                                # blur-behind + per-pixel alpha, black
+                                # background pixels go transparent
+                                # while the character's opaque pixels
+                                # (including its black sunglasses and
+                                # shirt) stay fully visible. So the
+                                # window is black, never white; the
+                                # DWM thread below forces the actual
+                                # transparency. Even if DWM ever
+                                # failed, the cat would at least be
+                                # visible on black, not invisible on
+                                # white.
+                                background_color="#000000",
                                 js_api=api)
     text = webview.create_window("Dextor — text", url=text_url, width=340,
                                  height=150, frameless=True, on_top=True,
@@ -4071,7 +4099,20 @@ def _run_mini(app):
                     # video): he uses the purple portal to go from
                     # one place to another. He sinks down into the
                     # portal at the old spot, the window moves, then
-                    # he rises out of the portal at the new spot.
+                    # he appears at the new spot.
+                    # BUILD 36 (Faizan, 2026-12-04): NO pop() on
+                    # arrival any more — he does NOT want the portal
+                    # above his head with both arms raised when he
+                    # arrives ("it says pop when it goes from one
+                    # place to another i dont want that"). He just
+                    # appears at the new spot, standing normally.
+                    # This OVERRIDES the video-verified portal
+                    # arrival (video 7f showed arms-up arrival)
+                    # because Faizan explicitly said he does not
+                    # want it. portalOut() (the sink / departure)
+                    # is unchanged. The pop() function stays in
+                    # dextor-cat.src.html for other callers; it is
+                    # just not called here.
                     try:
                         cat.evaluate_js("portalOut()")
                     except Exception:  # noqa: BLE001
@@ -4079,10 +4120,6 @@ def _run_mini(app):
                     _time.sleep(0.75)
                     cat.move(nxt[0], nxt[1])
                     api._last_teleport_time = _time.time()
-                    try:
-                        cat.evaluate_js("pop()")
-                    except Exception:  # noqa: BLE001
-                        pass
                 except Exception:  # noqa: BLE001 — a failed move is not fatal
                     pass
                 cur = nxt
@@ -4159,112 +4196,24 @@ def _run_mini(app):
 
     threading.Thread(target=_idle_watch, daemon=True).start()
 
-    def _button_watch():
-        # BUILD 30 — window buttons (Windows only): a low-level
-        # mouse hook watches every left-click on the screen. When
-        # Faizan clicks a real window's minimize / maximize / close
-        # button, or the taskbar, Dextor jumps onto that button and
-        # reacts on top of it (see _react_to_button). Clicks on
-        # Dextor's own windows are ignored — their titles start with
-        # "Dextor". The hook runs on this thread, which needs a
-        # message pump — that is the GetMessage loop below. If
-        # anything about Win32 is missing (not Windows, no ctypes),
-        # this thread just returns and mini mode works exactly as
-        # before. The callback is kept on the api so it is never
-        # garbage-collected while the hook is live.
-        if sys.platform != "win32" or b30 is None:
-            return
-        try:
-            import ctypes
-            from ctypes import wintypes
-            user32 = ctypes.windll.user32
-        except Exception:  # noqa: BLE001
-            return
+    # BUILD 36 — CLICK HOOK REMOVED, FULLY AUTONOMOUS MOVEMENT
+    # (Faizan, 2026-12-04): before this, a low-level mouse hook
+    # watched every left-click; when Faizan clicked a real
+    # window's minimize / maximize / close button, or the
+    # taskbar, Dextor jumped onto that button — so his clicks
+    # DROVE Dextor to the taskbar ("when i click something it
+    # just goes on task bar not anywhere else"). He wants Dextor
+    # fully depending on himself: he goes anywhere on the screen
+    # if HE wants to, not because Faizan clicked somewhere. So
+    # the hook is gone entirely — no click moves him, and
+    # click-to-wake goes away too (he wakes by typing "wake
+    # up"). _react_to_button is KEPT (the autonomous
+    # _auto_climb_button still calls it), and the _teleport roam
+    # loop still moves him to random spots anywhere on screen
+    # and still climbs onto buttons ON HIS OWN WILL (1-in-3 per
+    # roam cycle, per his Dec 1 request). That is the movement
+    # he asked for.
 
-        WH_MOUSE_LL = 14
-        WM_LBUTTONDOWN = 0x0201
-        GA_ROOT = 2
-
-        class POINT(ctypes.Structure):
-            _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-        class RECT(ctypes.Structure):
-            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
-                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
-
-        class MSLLHOOKSTRUCT(ctypes.Structure):
-            _fields_ = [("pt", POINT), ("mouseData", wintypes.DWORD),
-                        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
-                        ("dwExtraInfo", ctypes.c_void_p)]
-
-        _hook = [None]
-
-        def _on_click(x, y):
-            try:
-                hwnd = user32.WindowFromPoint(POINT(x, y))
-                if not hwnd:
-                    return
-                root = user32.GetAncestor(hwnd, GA_ROOT)
-                if not root:
-                    return
-                title = ctypes.create_unicode_buffer(128)
-                if user32.GetWindowTextW(root, title, 128):
-                    if title.value.startswith("Dextor"):
-                        return
-                cls = ctypes.create_unicode_buffer(128)
-                user32.GetClassNameW(root, cls, 128)
-                r = RECT()
-                if not user32.GetWindowRect(root, ctypes.byref(r)):
-                    return
-                rect = (r.left, r.top, r.right, r.bottom)
-                button = b30.classify_button_click(x, y, rect, cls.value)
-                if button is None:
-                    return
-                threading.Thread(
-                    target=api._react_to_button,
-                    args=(button, x, y, rect), daemon=True).start()
-            except Exception:  # noqa: BLE001 — a missed click is not fatal
-                pass
-
-        HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int,
-                                      wintypes.WPARAM, wintypes.LPARAM)
-
-        def _proc(nCode, wParam, lParam):
-            if nCode == 0 and wParam == WM_LBUTTONDOWN:
-                try:
-                    info = ctypes.cast(
-                        lParam,
-                        ctypes.POINTER(MSLLHOOKSTRUCT)).contents
-                    _on_click(info.pt.x, info.pt.y)
-                except Exception:  # noqa: BLE001
-                    pass
-            return user32.CallNextHookEx(_hook[0], nCode, wParam, lParam)
-
-        try:
-            proc = HOOKPROC(_proc)
-            api._mouse_hook_proc = proc
-            hook = user32.SetWindowsHookExW(WH_MOUSE_LL, proc, None, 0)
-            if not hook:
-                return
-            _hook[0] = hook
-            api._mouse_hook = hook
-            msg = wintypes.MSG()
-            while not app._stop_event.is_set():
-                ret = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
-                if ret <= 0:
-                    break
-                user32.TranslateMessage(ctypes.byref(msg))
-                user32.DispatchMessageW(ctypes.byref(msg))
-        except Exception:  # noqa: BLE001 — the hook never kills mini mode
-            pass
-        finally:
-            try:
-                if _hook[0]:
-                    user32.UnhookWindowsHookEx(_hook[0])
-            except Exception:  # noqa: BLE001
-                pass
-
-    threading.Thread(target=_button_watch, daemon=True).start()
     # BUILD 33: tray Quit in mini mode. Before this, _run_mini never
     # set app._on_quit, so the tray "Quit DEXTOR" menu only set the
     # stop event and nothing destroyed the windows — webview.start()
@@ -4282,6 +4231,25 @@ def _run_mini(app):
             except Exception:  # noqa: BLE001 — one window failing
                 pass           # must not block the others
     app._on_quit = _quit_mini
+    # BUILD 36 — force the cat window TRULY transparent (Faizan,
+    # 2026-12-04: the cat window opened as a WHITE box and the
+    # white character was invisible against it). pywebview's
+    # transparent=True relies on DWM, and on his PC it is not
+    # taking effect. This thread finds the cat window by title and
+    # forces the same DWM transparency pywebview uses (backdrop
+    # NONE + blur-behind with an empty region), retrying until the
+    # window appears. It only touches the window background — the
+    # character's own black parts (sunglasses, shirt) are opaque
+    # web pixels and stay visible. It runs on its own thread
+    # because webview.start() blocks; the helper returns once the
+    # window is found and DWM is applied (or after ~30s).
+    if b36 is not None:
+        try:
+            threading.Thread(
+                target=b36.force_cat_window_transparency,
+                kwargs={"title": "Dextor"}, daemon=True).start()
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
     webview.start()
     app.shutdown()
 
