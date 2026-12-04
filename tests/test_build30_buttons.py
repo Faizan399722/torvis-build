@@ -1,8 +1,11 @@
 """BUILD 30 — window buttons: Dextor jumps onto a window's
 minimize / maximize / close button or the taskbar and reacts on
 top of it. Tests the pure logic in jarvis_build30.py, the wiring
-in jarvis.py (mouse hook + reaction), the isSleeping hook in the
-cat page, and the demo page's button jump."""
+in jarvis.py (reaction + autonomous climb), the isSleeping hook in
+the cat page, and the demo page's button jump. BUILD 36 (Faizan,
+2026-12-04) removed the CLICK hook that drove him to the taskbar:
+no click moves him any more — the autonomous climb is the only
+way he gets onto a button now (see TestAutonomousButtonClimb)."""
 import os
 import random
 import re
@@ -204,36 +207,28 @@ class TestButtonWiring(unittest.TestCase):
         self.assertIn("button_reaction", block)
         self.assertIn("showLine(", block)
 
-    def test_jarvis_has_the_mouse_hook(self):
-        self.assertIn("WH_MOUSE_LL", JARVIS)
-        self.assertIn("SetWindowsHookExW", JARVIS)
-        self.assertIn("WM_LBUTTONDOWN", JARVIS)
-        self.assertIn("GetMessageW", JARVIS)
-        self.assertIn("CallNextHookEx", JARVIS)
+    # BUILD 36 (Faizan, 2026-12-04): the click hook is REMOVED.
+    # Clicks do NOT direct Dextor any more — he is fully
+    # autonomous. These tests pin the removal. The autonomous
+    # climb (_react_to_button via _auto_climb_button) is kept and
+    # covered by TestAutonomousButtonClimb below.
+    def test_no_mouse_hook_in_jarvis(self):
+        self.assertNotIn("WH_MOUSE_LL", JARVIS)
+        self.assertNotIn("SetWindowsHookExW", JARVIS)
+        self.assertNotIn("WM_LBUTTONDOWN", JARVIS)
+        self.assertNotIn("GetMessageW", JARVIS)
+        self.assertNotIn("CallNextHookEx", JARVIS)
 
-    def test_hook_is_windows_only(self):
-        i = JARVIS.index("def _button_watch")
-        block = JARVIS[i:i + 1800]
-        self.assertIn('sys.platform != "win32"', block)
+    def test_no_button_watch_function(self):
+        self.assertNotIn("def _button_watch", JARVIS)
+        self.assertNotIn("target=_button_watch", JARVIS)
+        self.assertNotIn("_mouse_hook", JARVIS)
 
-    def test_hook_ignores_dextors_own_windows(self):
-        i = JARVIS.index("def _button_watch")
-        block = JARVIS[i:i + 4000]
-        self.assertIn('startswith("Dextor")', block)
-
-    def test_hook_callback_is_kept_alive(self):
-        i = JARVIS.index("def _button_watch")
-        block = JARVIS[i:i + 4000]
-        self.assertIn("api._mouse_hook_proc", block)
-
-    def test_button_watch_runs_in_mini_mode(self):
-        self.assertIn("threading.Thread(target=_button_watch", JARVIS)
-
-    def test_hook_hands_clicks_to_the_reaction(self):
-        i = JARVIS.index("def _button_watch")
-        block = JARVIS[i:i + 4000]
-        self.assertIn("classify_button_click", block)
-        self.assertIn("api._react_to_button", block)
+    def test_no_click_path_to_the_reaction(self):
+        # No click handler hands a click to _react_to_button any
+        # more — only the autonomous _auto_climb_button does.
+        self.assertNotIn("_on_click", JARVIS)
+        self.assertNotIn("classify_button_click", JARVIS)
 
 
 class TestDemoButtons(unittest.TestCase):
