@@ -154,6 +154,13 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b36 = None
 
+# BUILD 37 — DEXTOR: ARRIVAL ANIMATIONS — SUPERMAN LANDING /
+# RONALDO SUIII, picked at random 50/50 on every teleport arrival
+try:
+    import jarvis_build37 as b37
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b37 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -4119,6 +4126,21 @@ def _run_mini(app):
                         pass
                     _time.sleep(0.75)
                     cat.move(nxt[0], nxt[1])
+                    # BUILD 37 (Faizan, 2026-12-04): on ARRIVAL he
+                    # lands with an animation — Superman landing or
+                    # Ronaldo Suiii, picked at random 50/50 ("Dono —
+                    # kabhi Superman, kabhi Suiii"). pop() stays
+                    # removed. If the call fails he just stands
+                    # normally at the new spot — never a crash,
+                    # never a vanish.
+                    try:
+                        _arrival = (b37.pick_arrival_animation(_random)
+                                    if b37 is not None
+                                    else _random.choice(
+                                        ["supermanLand", "suiii"]))
+                        cat.evaluate_js("%s()" % _arrival)
+                    except Exception:  # noqa: BLE001
+                        pass
                     api._last_teleport_time = _time.time()
                 except Exception:  # noqa: BLE001 — a failed move is not fatal
                     pass
