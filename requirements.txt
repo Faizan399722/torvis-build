@@ -1,4 +1,4 @@
-pywebview>=4.4
+pywebview>=6.2.1
 pystray>=0.19
 SpeechRecognition>=3.10
 pyaudio>=0.2.14
