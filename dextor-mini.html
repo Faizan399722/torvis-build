@@ -15,6 +15,14 @@
     box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 12px;
     display: flex; flex-direction: column; gap: 8px; }
   .title { color: #FFD700; font-size: 12px; font-weight: 700; letter-spacing: .3em; }
+  /* BUILD 40 — visible build marker (Faizan, 2026-12-05: he
+     downloaded the BUILD 39 link but still saw the old white
+     background, and the file size (136 MB) is the same for old
+     and new builds, so there was no way to tell which exe was
+     running. The title now shows the build number, so it is
+     obvious at a glance. If this does not say BUILD 40, it is
+     an old exe — delete it and run only the fresh download. */
+  .build-tag { color: #00E5FF; font-size: 10px; font-weight: 700; letter-spacing: .15em; }
   /* BUILD 39 — the reply box showed a white HORIZONTAL scrollbar
      whenever a long line overflowed sideways (overflow: auto).
      Faizan circled it and asked to remove it. Now: no horizontal
@@ -40,7 +48,7 @@
 </head>
 <body>
   <div class="box">
-    <div class="title">D.E.X.T.O.R.</div>
+    <div class="title">D.E.X.T.O.R. <span class="build-tag">BUILD 40</span></div>
     <div id="reply">Good evening, Sir. Type below — I am listening.</div>
     <div class="row">
       <input id="cmdInput" type="text" placeholder="Type a command, Sir…" autocomplete="off">
