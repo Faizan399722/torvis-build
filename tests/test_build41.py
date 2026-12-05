@@ -1,0 +1,465 @@
+"""BUILD 41 tests — cat Form BackColor Transparent + arms all-white.
+
+Run:  python3 -m unittest discover -s tests -v
+Covers: the b41 marker + constants; the BackColor helper (direct
+set, Invoke marshalling with and without an Action factory, the
+no-CLR fallback, never raises); force_cat_window_transparency
+(form found -> BackColor + DWM, form never appears -> DWM-only,
+.NET failure -> DWM still runs, window=None -> BUILD 36 fallback);
+the arm re-cut (both arms contain ONLY white pixels, the body
+holds every removed pixel, the rest-pose composite is
+pixel-identical to the pre-cut parts in tests/fixtures/); the
+rebuilt dextor-cat.html embeds the new arm/body PNGs; jarvis.py
+wiring (b41 import, thread passes the cat Window, b36 fallback
+kept, cat window creation line unchanged); the build lists and
+README. No network, no windows, no real Win32/.NET calls.
+"""
+import base64
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import jarvis  # noqa: F401  (importing jarvis must keep working)
+import jarvis_build36 as b36
+import jarvis_build41 as b41
+
+ROOT = Path(__file__).resolve().parent.parent
+JARVIS_SRC = (ROOT / "jarvis.py").read_text(encoding="utf-8")
+CAT_SRC = (ROOT / "dextor-cat.src.html").read_text(encoding="utf-8")
+CAT_HTML = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
+FIX = ROOT / "tests" / "fixtures"
+
+TRANSPARENT = object()  # stand-in for System.Drawing.Color.Transparent
+
+
+def _load(name):
+    return np.array(Image.open(ROOT / name).convert("RGBA")).astype(int)
+
+
+def _vis(im):
+    return im[:, :, 3] > 10
+
+
+def _mean(im):
+    return im[:, :, :3].sum(axis=2) / 3.0
+
+
+def _composite(paths):
+    """Alpha-over composite of full-size part images, in order."""
+    canvas = np.zeros((736, 576, 4), dtype=float)
+    for p in paths:
+        im = np.array(Image.open(p).convert("RGBA")).astype(float)
+        a = im[:, :, 3:4] / 255.0
+        canvas[:, :, :3] = im[:, :, :3] * a + canvas[:, :, :3] * (1 - a)
+        canvas[:, :, 3:4] = im[:, :, 3:4] + canvas[:, :, 3:4] * (1 - a)
+    return np.round(canvas).astype(int)
+
+
+class FakeDwmapi:
+    """Records the DWM calls; never touches real Win32."""
+    def __init__(self):
+        self.set_attr_calls = []
+        self.blur_calls = []
+        self.fail = False
+
+    def DwmSetWindowAttribute(self, hwnd, attr, value, size):
+        self.set_attr_calls.append((hwnd, attr, size))
+        if self.fail:
+            raise RuntimeError("DwmSetWindowAttribute failed")
+
+    def DwmEnableBlurBehindWindow(self, hwnd, bb):
+        self.blur_calls.append(hwnd)
+        if self.fail:
+            raise RuntimeError("DwmEnableBlurBehindWindow failed")
+
+
+class FakeGdi32:
+    """CreateRectRgn returns an int handle, like the real HRGN."""
+    def __init__(self):
+        self.region_calls = []
+
+    def CreateRectRgn(self, left, top, right, bottom):
+        self.region_calls.append((left, top, right, bottom))
+        return 12345
+
+
+class FakeForm:
+    """A WinForms Form stand-in: BackColor, InvokeRequired, Invoke."""
+    def __init__(self, invoke_required=False):
+        self.InvokeRequired = invoke_required
+        self.BackColor = "ORIGINAL"
+        self.invoke_calls = []
+
+    def Invoke(self, delegate):
+        self.invoke_calls.append(delegate)
+        delegate()
+
+
+class FakeAction:
+    """A System.Action stand-in: wraps a callable, records the call."""
+    def __init__(self, fn):
+        self.fn = fn
+        self.called = False
+
+    def __call__(self):
+        self.called = True
+        return self.fn()
+
+
+class FailingForm:
+    """A Form whose BackColor setter always raises."""
+    InvokeRequired = False
+
+    def __init__(self):
+        self.invoke_calls = []
+
+    @property
+    def BackColor(self):
+        return "ORIGINAL"
+
+    @BackColor.setter
+    def BackColor(self, value):
+        raise RuntimeError("cannot set BackColor")
+
+
+class FakeWindow:
+    """A pywebview Window stand-in with a .native Form."""
+    def __init__(self, native=None):
+        self.native = native
+
+
+class TestMarkerAndConstants(unittest.TestCase):
+    def test_marker(self):
+        self.assertIn("BUILD 41", b41.BUILD41_MARKER)
+        self.assertIn("TRANSPARENT", b41.BUILD41_MARKER)
+        self.assertIn("ALL-WHITE", b41.BUILD41_MARKER)
+
+    def test_constants(self):
+        self.assertEqual(b41.CAT_WINDOW_TITLE, "Dextor")
+        self.assertEqual(b41.PART_W, 576)
+        self.assertEqual(b41.PART_H, 736)
+        self.assertEqual(b41.WHITE_MEAN, 180)
+        self.assertEqual(b41.TRANSPARENCY_ATTEMPTS, 60)
+        self.assertEqual(b41.TRANSPARENCY_RETRY_DELAY_SECONDS, 0.5)
+
+
+class TestTransparentColor(unittest.TestCase):
+    def test_injected_color_returned(self):
+        self.assertIs(b41._transparent_color(TRANSPARENT), TRANSPARENT)
+
+    def test_no_clr_returns_none_on_linux(self):
+        # This suite runs on Linux with no pythonnet: the lazy CLR
+        # import fails, so the colour is None (DWM-only fallback).
+        if sys.platform != "win32":
+            self.assertIsNone(b41._transparent_color())
+
+
+class TestSetFormBackcolor(unittest.TestCase):
+    def test_direct_set_when_no_invoke_required(self):
+        form = FakeForm(invoke_required=False)
+        self.assertTrue(b41.set_form_backcolor_transparent(
+            form, color=TRANSPARENT))
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(form.invoke_calls, [])
+
+    def test_invoke_when_invoke_required(self):
+        form = FakeForm(invoke_required=True)
+        self.assertTrue(b41.set_form_backcolor_transparent(
+            form, color=TRANSPARENT))
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(len(form.invoke_calls), 1)
+
+    def test_invoke_with_action_factory(self):
+        form = FakeForm(invoke_required=True)
+        self.assertTrue(b41.set_form_backcolor_transparent(
+            form, color=TRANSPARENT, action_type=FakeAction))
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(len(form.invoke_calls), 1)
+        self.assertIsInstance(form.invoke_calls[0], FakeAction)
+        self.assertTrue(form.invoke_calls[0].called)
+
+    def test_none_form_returns_false(self):
+        self.assertFalse(b41.set_form_backcolor_transparent(
+            None, color=TRANSPARENT))
+
+    def test_failing_form_returns_false_not_raise(self):
+        form = FailingForm()
+        self.assertFalse(b41.set_form_backcolor_transparent(
+            form, color=TRANSPARENT))
+
+    def test_no_color_returns_false(self):
+        # No injected colour and no CLR on Linux: cannot set it.
+        if sys.platform != "win32":
+            form = FakeForm()
+            self.assertFalse(b41.set_form_backcolor_transparent(form))
+            self.assertEqual(form.BackColor, "ORIGINAL")
+
+
+class TestForceCatWindowTransparency(unittest.TestCase):
+    def _fakes(self):
+        return FakeDwmapi(), FakeGdi32()
+
+    def test_form_found_sets_backcolor_and_dwm(self):
+        dwm, gdi = self._fakes()
+        form = FakeForm(invoke_required=False)
+        window = FakeWindow(native=form)
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=window, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=5, delay=0,
+            sleep=lambda s: None, color=TRANSPARENT))
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(dwm.blur_calls, [777])
+        self.assertEqual(dwm.set_attr_calls, [(777, 38, 4)])
+        self.assertEqual(gdi.region_calls, [(0, 0, -1, -1)])
+
+    def test_form_found_via_invoke_sets_backcolor_and_dwm(self):
+        dwm, gdi = self._fakes()
+        form = FakeForm(invoke_required=True)
+        window = FakeWindow(native=form)
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=window, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=5, delay=0,
+            sleep=lambda s: None, color=TRANSPARENT,
+            action_type=FakeAction))
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(len(form.invoke_calls), 1)
+        self.assertEqual(dwm.blur_calls, [777])
+
+    def test_retries_until_native_appears(self):
+        dwm, gdi = self._fakes()
+        form = FakeForm()
+        seen = {"n": 0, "sleeps": 0}
+
+        def get_native(window):
+            seen["n"] += 1
+            return None if seen["n"] < 3 else form
+
+        def fake_sleep(seconds):
+            seen["sleeps"] += 1
+
+        window = FakeWindow(native=None)
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=window, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=10, delay=0,
+            sleep=fake_sleep, color=TRANSPARENT,
+            get_native=get_native))
+        self.assertEqual(seen["n"], 3)
+        self.assertEqual(seen["sleeps"], 2)
+        self.assertIs(form.BackColor, TRANSPARENT)
+        self.assertEqual(dwm.blur_calls, [777])
+
+    def test_form_never_appears_still_runs_dwm(self):
+        dwm, gdi = self._fakes()
+        window = FakeWindow(native=None)
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=window, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=3, delay=0,
+            sleep=lambda s: None, color=TRANSPARENT))
+        self.assertEqual(dwm.blur_calls, [777])
+
+    def test_dotnet_failure_still_runs_dwm(self):
+        dwm, gdi = self._fakes()
+        window = FakeWindow(native=FailingForm())
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=window, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=3, delay=0,
+            sleep=lambda s: None, color=TRANSPARENT))
+        self.assertEqual(dwm.blur_calls, [777])
+
+    def test_no_color_still_runs_dwm(self):
+        # No CLR on Linux: the BackColor step is skipped, DWM runs.
+        if sys.platform != "win32":
+            dwm, gdi = self._fakes()
+            form = FakeForm()
+            window = FakeWindow(native=form)
+            self.assertTrue(b41.force_cat_window_transparency(
+                window=window, title="Dextor",
+                find_window=lambda cls, t: 777,
+                dwmapi=dwm, gdi32=gdi, attempts=3, delay=0,
+                sleep=lambda s: None))
+            self.assertEqual(form.BackColor, "ORIGINAL")
+            self.assertEqual(dwm.blur_calls, [777])
+
+    def test_no_window_is_dwm_only_fallback(self):
+        dwm, gdi = self._fakes()
+        self.assertTrue(b41.force_cat_window_transparency(
+            window=None, title="Dextor",
+            find_window=lambda cls, t: 777,
+            dwmapi=dwm, gdi32=gdi, attempts=3, delay=0,
+            sleep=lambda s: None))
+        self.assertEqual(dwm.blur_calls, [777])
+
+    def test_never_raises(self):
+        # Garbage in, False out — the thread must never kill the app.
+        self.assertFalse(b41.force_cat_window_transparency(
+            window=object(), title="Dextor",
+            find_window=lambda cls, t: 0,
+            dwmapi=FakeDwmapi(), gdi32=FakeGdi32(),
+            attempts=1, delay=0, sleep=lambda s: None,
+            color=TRANSPARENT))
+        self.assertFalse(b41.set_form_backcolor_transparent(
+            object(), color=TRANSPARENT))
+
+
+class TestArmsAllWhite(unittest.TestCase):
+    """Both arm parts contain ONLY white pixels now."""
+
+    def test_no_nonwhite_pixels_in_arms(self):
+        for name in ("dextor-part-armL.png", "dextor-part-armR.png"):
+            arm = _load(name)
+            self.assertEqual(arm.shape, (736, 576, 4), name)
+            nonwhite = _vis(arm) & (_mean(arm) <= b41.WHITE_MEAN)
+            self.assertEqual(nonwhite.sum(), 0,
+                             f"{name} still has non-white pixels")
+            # every remaining visible pixel is white
+            self.assertTrue((_mean(arm)[_vis(arm)] > b41.WHITE_MEAN).all(),
+                            f"{name} has non-white visible pixels")
+
+    def test_white_hand_kept(self):
+        # The white hand is intact: same white pixels as the
+        # pre-cut arms in the BUILD 41 fixtures.
+        for name, old in (("dextor-part-armL.png", "build41-old-armL.png"),
+                          ("dextor-part-armR.png", "build41-old-armR.png")):
+            new = _load(name)
+            old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
+            white_new = _vis(new) & (_mean(new) > b41.WHITE_MEAN)
+            white_old = _vis(old_im) & (_mean(old_im) > b41.WHITE_MEAN)
+            self.assertTrue((white_new == white_old).all(),
+                            f"{name} white hand changed by the re-cut")
+            self.assertGreater(white_new.sum(), 3000,
+                               f"{name} white hand implausibly small")
+
+    def test_no_black_strip_or_outline_left(self):
+        # The strip rows and the hand rows carry no black at all.
+        for name in ("dextor-part-armL.png", "dextor-part-armR.png"):
+            arm = _load(name)
+            black = _vis(arm) & (_mean(arm) < 80)
+            self.assertEqual(black.sum(), 0, f"{name} still has black")
+
+
+class TestBodyHoldsRemovedPixels(unittest.TestCase):
+    def test_body_holds_every_removed_pixel(self):
+        body = _load("dextor-part-body.png")
+        for name, old in (("dextor-part-armL.png", "build41-old-armL.png"),
+                          ("dextor-part-armR.png", "build41-old-armR.png")):
+            new = _load(name)
+            old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
+            removed = _vis(old_im) & ~_vis(new)
+            self.assertGreater(removed.sum(), 4000,
+                               f"{name}: too few pixels removed?")
+            self.assertTrue((body[removed] == old_im[removed]).all(),
+                            f"body does not hold the removed pixels from {name}")
+            # and the body did not lose anything it already had
+            old_body = np.array(Image.open(FIX / "build41-old-body.png")
+                                .convert("RGBA")).astype(int)
+            kept = _vis(old_body)
+            self.assertTrue((body[kept] == old_body[kept]).all(),
+                            "body lost pixels it already had")
+
+    def test_removed_counts(self):
+        # ArmL lost 4,752 px, armR 4,240 px (strip + outline + grey).
+        for name, old, expected in (
+                ("dextor-part-armL.png", "build41-old-armL.png", 4752),
+                ("dextor-part-armR.png", "build41-old-armR.png", 4240)):
+            new = _load(name)
+            old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
+            removed = _vis(old_im) & ~_vis(new)
+            self.assertEqual(int(removed.sum()), expected,
+                             f"{name} removed count changed")
+
+
+class TestRestPoseComposite(unittest.TestCase):
+    def test_composite_pixel_identical(self):
+        old_parts = ["dextor-part-tail.png", "dextor-part-legs.png",
+                     str(FIX / "build41-old-body.png"),
+                     str(FIX / "build41-old-armL.png"),
+                     str(FIX / "build41-old-armR.png"),
+                     "dextor-part-head.png"]
+        new_parts = ["dextor-part-tail.png", "dextor-part-legs.png",
+                     "dextor-part-body.png", "dextor-part-armL.png",
+                     "dextor-part-armR.png", "dextor-part-head.png"]
+        old_c = _composite([ROOT / p if not str(p).startswith("/") else p
+                            for p in old_parts])
+        new_c = _composite([ROOT / p for p in new_parts])
+        self.assertEqual(np.abs(new_c - old_c).max(), 0)
+        self.assertEqual((np.abs(new_c - old_c).any(axis=2)).sum(), 0)
+
+    def test_diff_vs_original_unchanged(self):
+        orig = _load("dextor-character-pixel.png")
+        old_c = _composite([ROOT / "dextor-part-tail.png",
+                            ROOT / "dextor-part-legs.png",
+                            FIX / "build41-old-body.png",
+                            FIX / "build41-old-armL.png",
+                            FIX / "build41-old-armR.png",
+                            ROOT / "dextor-part-head.png"])
+        new_c = _composite([ROOT / "dextor-part-tail.png",
+                            ROOT / "dextor-part-legs.png",
+                            ROOT / "dextor-part-body.png",
+                            ROOT / "dextor-part-armL.png",
+                            ROOT / "dextor-part-armR.png",
+                            ROOT / "dextor-part-head.png"])
+        d_old = np.abs(old_c - orig)
+        d_new = np.abs(new_c - orig)
+        self.assertTrue((d_old == d_new).all())
+
+
+class TestJarvisWiring(unittest.TestCase):
+    def test_imports_b41(self):
+        self.assertIn("import jarvis_build41 as b41", JARVIS_SRC)
+
+    def test_thread_passes_cat_window(self):
+        # The transparency thread gets the cat Window object, not
+        # just the title — so it can reach the native Form.
+        self.assertIn("b41.force_cat_window_transparency", JARVIS_SRC)
+        self.assertIn('kwargs={"window": cat, "title": "Dextor"}', JARVIS_SRC)
+
+    def test_b36_fallback_kept(self):
+        # If b41 is unavailable, the BUILD 36 DWM-only thread runs.
+        self.assertIn("elif b36 is not None:", JARVIS_SRC)
+        self.assertIn("b36.force_cat_window_transparency", JARVIS_SRC)
+        self.assertIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
+
+    def test_cat_window_creation_unchanged(self):
+        # transparent=True + black background_color, as before.
+        self.assertIn("transparent=True", JARVIS_SRC)
+        self.assertIn('background_color="#000000"', JARVIS_SRC)
+        self.assertNotIn('background_color="#FFFFFF"', JARVIS_SRC)
+
+    def test_built_html_embeds_new_arms(self):
+        import base64
+        for part in ("dextor-part-armL.png", "dextor-part-armR.png",
+                     "dextor-part-body.png"):
+            b64 = base64.b64encode((ROOT / part).read_bytes()).decode()
+            self.assertIn(b64[:200], CAT_HTML, f"{part} not embedded")
+
+    def test_cat_src_still_transparent(self):
+        self.assertIn("background: transparent", CAT_SRC)
+
+
+class TestBuildListsAndReadme(unittest.TestCase):
+    def test_build_lists_include_b41(self):
+        for fname in ("appveyor.yml", "build.bat",
+                      ".github/workflows/build-exe.yml"):
+            text = (ROOT / fname).read_text(encoding="utf-8")
+            self.assertIn("jarvis_build41.py;.", text, fname)
+            self.assertIn("--hidden-import jarvis_build41", text, fname)
+            # All earlier builds are still bundled too.
+            for b in ("jarvis_build38", "jarvis_build39", "jarvis_build40"):
+                self.assertIn(b, text, f"{b} missing from {fname}")
+
+    def test_readme_mentions_build41(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("BUILD 41", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
