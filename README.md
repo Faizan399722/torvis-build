@@ -602,3 +602,72 @@ all old exes and run only the fresh download. The BUILD 38
 (arm re-cut + idle fix) and BUILD 39 (scrollbar fix) fixes are
 unchanged and still in this build. Tests 1017 + new (see
 tests/test_build40.py).
+
+## BUILD 41 — cat window truly transparent + arms all-white
+
+Faizan (2026-12-05) confirmed he IS running BUILD 40 (the mini
+title says BUILD 40), yet the white background is still there,
+the character still does not load fully, and the shirt still
+moves with the arm. So this is NOT an old exe — the fixes
+themselves do not work on his PC. Two root causes, both fixed
+together in this build, and nothing is reported done until all
+of it is verified.
+(1) White background: verified from the pywebview 6.2.1 source —
+with transparent=True, pywebview sets the WebView2 background
+transparent but NEVER sets the Form's BackColor (it stays the
+default light grey/white) and never calls
+DwmEnableBlurBehindWindow, so the transparent WebView2 shows
+the Form's opaque white BackColor = a white rectangle. The
+BUILD 36 DWM thread cannot fix that (opaque white has no alpha
+for DWM to compose). Fix (jarvis_build41.py, thread in _run_mini
+now passes the cat Window object): set the cat Form's BackColor
+to Transparent via the pywebview Window's native Form
+(window.native), marshalled to the UI thread with form.Invoke
+when InvokeRequired; the pythonnet import is lazy (the CLR
+loads with webview.start()), and any .NET failure falls back to
+the BUILD 36 DWM-only behaviour without raising. The BUILD 36
+DWM calls are kept as well, and the cat window creation line is
+unchanged (transparent=True, background_color="#000000").
+(2) Arms all-white: the original character's arms are WHITE, but
+both arm parts still carried black pixels from the BLACK SHIRT —
+the BUILD 38 option-B strip, the hand's black outline and the
+grey pixelised edge cells — which sat behind the white arm and
+moved WITH it. Fix: BOTH arm parts now contain ONLY white
+pixels (4,752 px removed from armL, 4,240 px from armR), and
+every removed pixel was alpha-over composited back into
+dextor-part-body.png at the same coordinates. Rest-pose
+composite is pixel-identical (verified: 0 differing pixels).
+Pre-cut PNGs are saved as tests/fixtures/build41-old-*.png. The
+BUILD 38 idle fix (whole-character sway) is unchanged.
+(3) Settings save + Add Brain (same build, Faizan 2026-12-05):
+he changed the main brain (provider / base URL / model / API
+key) in Settings, restarted, and the OLD settings came back —
+and there were no per-brain lines for multiple brains. Root
+causes: (a) native_get_settings blanks every rotation key
+(keys are never shown back), and native_save_settings parsed
+the blanked textarea straight into config — so merely opening
+Settings and saving WIPED every saved rotation key, and that
+brain then failed, which looked like "settings did not save".
+Fix: merge_rotation_keys() in jarvis_build41.py — a blank key
+on a line keeps the saved key when provider + base URL + model
+match a saved brain; a typed key always wins (same blank =
+keep rule the main/fallback keys already had). The main-brain
+save/load path itself was verified by a round-trip repro to
+preserve Faizan's exact OpenRouter values (provider openrouter,
+base https://openrouter.ai/api/v1, model
+nvidia/nemotron-3-ultra-550b-a55b:free) through save +
+load_config — the load migration does not touch them — so a
+main-brain "revert" on his PC means the save never reached
+Python or a second, older DEXTOR.exe later rewrote config.json
+from its stale in-memory config; the save message now echoes
+the saved model + fallback-brain count, and the HUD shows it
+for ~1.5 s before closing, so he can SEE the save took.
+(b) The form had no Fallback Base URL input (the payload never
+sent one) — added (id setFbBaseUrl), loaded and saved.
+(c) ➕ ADD BRAIN button under Fallback brains: each click adds
+one structured row (Provider, Base URL, Model, API Key + ✕
+remove); rows are the source of truth and the textarea mirrors
+them live; on load one row is rendered per saved rotation brain.
+The mini title now says BUILD 41 and the Settings list tops at
+BUILD 41. Tests 1021 + new (see tests/test_build41.py and
+tests/test_build41_settings.py).
