@@ -85,8 +85,10 @@ class TestMarkerAndConstants(unittest.TestCase):
 
 
 class TestRecutArms(unittest.TestCase):
-    """Each arm keeps ONLY the white hand + a black strip exactly
-    hand-width above it. No diagonal shoulder triangle."""
+    """BUILD 41 superseded the option-B strip: each arm now keeps
+    ONLY the white hand — no black strip, no black outline, no
+    grey edge cells. The black shirt piece is in the body part,
+    so nothing black moves with the arm any more."""
 
     def test_no_black_above_strip(self):
         # Nothing black above the strip top (y < 448) in either arm.
@@ -96,52 +98,38 @@ class TestRecutArms(unittest.TestCase):
                              f"{name} still has black above the strip")
 
     def test_strip_is_hand_width_only(self):
-        # In the strip rows, black exists ONLY inside the band.
-        for name, (bx0, bx1) in (
-                ("dextor-part-armL.png", b38.ARML_BAND),
-                ("dextor-part-armR.png", b38.ARMR_BAND)):
+        # BUILD 41: the option-B black strip is gone — the strip
+        # rows carry no black at all now (arms are all-white).
+        for name in ("dextor-part-armL.png", "dextor-part-armR.png"):
             arm = _load(name)
             strip = arm[b38.STRIP_Y0:b38.STRIP_Y1]
-            black = _is_black(strip)
-            # every strip row is fully black across the band
-            for i, y in enumerate(range(b38.STRIP_Y0, b38.STRIP_Y1)):
-                self.assertTrue(black[i, bx0:bx1].all(),
-                                f"{name} strip row y={y} not fully black")
-            # no black outside the band in the strip rows
-            outside = black.copy()
-            outside[:, bx0:bx1] = False
-            self.assertEqual(outside.sum(), 0,
-                             f"{name} has black outside the strip band")
+            self.assertEqual(_is_black(strip).sum(), 0,
+                             f"{name} still has black in the strip rows")
 
     def test_hand_kept_whole(self):
-        # The white hand is intact in both arms (same white pixels
-        # as the pre-cut arms in fixtures).
+        # BUILD 41: the white hand itself is intact (same white
+        # pixels as the pre-cut arms in fixtures); only the black
+        # outline / grey edge cells left the hand rows (they are
+        # in the body part now).
         for name, old in (("dextor-part-armL.png", "build38-old-armL.png"),
                           ("dextor-part-armR.png", "build38-old-armR.png")):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             self.assertTrue((_is_white(new) == _is_white(old_im)).all(),
                             f"{name} white hand changed by the re-cut")
-            # the hand region (y >= HAND_Y0) is byte-identical
-            self.assertTrue(
-                (new[b38.HAND_Y0:] == old_im[b38.HAND_Y0:]).all(),
-                f"{name} hand rows changed by the re-cut")
+            # no black outline left in the hand rows
+            self.assertEqual(_is_black(new[b38.HAND_Y0:]).sum(), 0,
+                             f"{name} still has black in the hand rows")
 
     def test_no_diagonal_triangle_left(self):
-        # The triangle widens downward; above the strip the arm
-        # must be empty, and the strip itself must be a rectangle
-        # (constant width), not a widening triangle.
-        for name, (bx0, bx1) in (
-                ("dextor-part-armL.png", b38.ARML_BAND),
-                ("dextor-part-armR.png", b38.ARMR_BAND)):
+        # BUILD 41: the arms are all-white — no triangle, no
+        # strip, no outline. (The option-B strip this test used
+        # to check is gone too; the black shirt piece is in the
+        # body now.)
+        for name in ("dextor-part-armL.png", "dextor-part-armR.png"):
             arm = _load(name)
-            widths = []
-            for y in range(b38.STRIP_Y0, b38.STRIP_Y1):
-                xs = np.where(arm[y, :, 3] > 10)[0]
-                widths.append(xs.max() - xs.min() + 1 if len(xs) else 0)
-            # the strip is exactly band-width on every row
-            self.assertTrue(all(w == bx1 - bx0 for w in widths),
-                            f"{name} strip is not a constant-width rectangle: {widths[:5]}...")
+            self.assertEqual(_is_black(arm).sum(), 0,
+                             f"{name} still has black pixels")
 
 
 class TestRecutBody(unittest.TestCase):
