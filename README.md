@@ -586,3 +586,19 @@ itself is unchanged and still shows in the same box. Faizan
 picked a separate build for this fix (2026-12-05), so it is
 BUILD 39, not folded into BUILD 38. Tests 1009 + new (see
 tests/test_build39.py).
+
+## BUILD 40 — visible build marker
+
+Faizan (2026-12-05) downloaded the BUILD 39 link but still saw
+the white background and the old behaviour, and said the link
+must have been wrong. The file size (136 MB) is the same for old
+and new builds, and the Settings window's hardcoded build list
+topped out at BUILD 32, so there was no way to tell which exe
+was actually running. Fix: the mini text box title now reads
+"D.E.X.T.O.R. BUILD 40" (gold + cyan tag), and the Settings
+build-notes list starts with BUILD 40, BUILD 39 and BUILD 38 at
+the top. If it does not say BUILD 40, it is an old exe — delete
+all old exes and run only the fresh download. The BUILD 38
+(arm re-cut + idle fix) and BUILD 39 (scrollbar fix) fixes are
+unchanged and still in this build. Tests 1017 + new (see
+tests/test_build40.py).
