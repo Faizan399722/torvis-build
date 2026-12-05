@@ -15,11 +15,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestMiniTitleShowsBuild40(unittest.TestCase):
+    # BUILD 41 supersedes the BUILD 40 marker: the mini title now
+    # reads BUILD 41 (the BUILD 40 line lives on in the Settings
+    # list and in the BUILD 41 comment, so "BUILD 40" still
+    # appears in the file — the title tag itself must say 41).
     def test_title_has_build40_tag(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn(b40.MINI_TITLE_BUILD_TAG, mini)
+        self.assertIn('<span class="build-tag">BUILD 41</span>', mini)
         self.assertIn(b40.MINI_TITLE_CLASS, mini)
-        self.assertIn("BUILD 40", mini)
+        self.assertNotIn('<span class="build-tag">BUILD 40</span>', mini)
         # The scrollbar fix from BUILD 39 is still there.
         self.assertIn("overflow-x: hidden", mini)
         self.assertIn("overflow-wrap: anywhere", mini)
