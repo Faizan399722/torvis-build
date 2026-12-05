@@ -568,3 +568,21 @@ breathing scale is applied to the arms too — the arms, legs and
 body lean/breathe together, no gap at the shoulders. The
 dance/sway itself is unchanged. Tests 987 + new (see
 tests/test_build38.py).
+
+## BUILD 39 — reply-box horizontal scrollbar removed
+
+Faizan (2026-12-04) sent a screenshot of the mini text window
+with a horizontal bar circled in blue between the title and the
+"Type a command, Sir..." input, and asked to remove it. It was
+the reply box's horizontal scrollbar: dextor-mini.html #reply
+had `overflow: auto`, so a long line drew a white horizontal
+scrollbar in WebView2. Fix (dextor-mini.html, #reply CSS only):
+`overflow-x: hidden` (no horizontal scrollbar ever),
+`overflow-y: auto` (vertical scroll still works),
+`overflow-wrap: anywhere` + `word-break: break-word` (long
+lines wrap instead of overflowing sideways), and a thin cyan
+vertical scrollbar (6px) to match the theme. The reply text
+itself is unchanged and still shows in the same box. Faizan
+picked a separate build for this fix (2026-12-05), so it is
+BUILD 39, not folded into BUILD 38. Tests 1009 + new (see
+tests/test_build39.py).
