@@ -549,3 +549,22 @@ it never burns quota.
   Windows test — your mic, your voices, WebView2, your screen — only
   happens on your PC. If anything misbehaves, `jarvis.log` has the
   details; send a screenshot as usual.
+
+## BUILD 38 — arm re-cut option B + idle arms stay attached
+
+Faizan (2026-12-04) reported two things: (1) during wave, the
+black shirt part under the arm moved WITH the arm (left arm) and
+separated from the shirt (right arm); (2) when he stands in one
+place he keeps moving slightly and his arms separate from his
+body — but he is ONE whole body, not separate parts.
+Fixes: (1) BOTH arms re-cut to option B (Faizan picked B) — each
+arm keeps only the white hand plus a black strip exactly
+hand-width above it (narrow sleeve); the diagonal shoulder
+triangle is removed from the arm parts and mirrored back into
+the body part. Rest-pose composite is pixel-identical to before
+(verified: 0 differing pixels). (2) The idle sway now moves the
+WHOLE character (charG lean) instead of only bodyG, and the
+breathing scale is applied to the arms too — the arms, legs and
+body lean/breathe together, no gap at the shoulders. The
+dance/sway itself is unchanged. Tests 987 + new (see
+tests/test_build38.py).
