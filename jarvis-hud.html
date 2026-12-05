@@ -547,6 +547,7 @@
 <div id="settingsPanel">
   <div id="settingsBox">
     <h2>⚙ DEXTOR SETTINGS — BRAIN</h2>
+    <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 41 — DEXTOR: CAT WINDOW TRULY TRANSPARENT (NO WHITE BACKGROUND) + ARMS ALL-WHITE (NO BLACK SHIRT PIECE MOVES WITH THE ARM) + SETTINGS ACTUALLY SAVE (SAVED KEYS ARE KEPT, FALLBACK BASE URL FIELD, ➕ ADD BRAIN BUTTON FOR EXTRA BRAINS) — if you do NOT see BUILD 41 here, you are still on an old exe, delete all old exes and run only the fresh download.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 40 — DEXTOR: VISIBLE BUILD MARKER — THE MINI TEXT BOX TITLE NOW SHOWS THE BUILD NUMBER (BUILD 40), AND THIS LIST SHOWS THE LATEST BUILDS AT THE TOP — if you do NOT see BUILD 40 here, you are still on an old exe, delete all old exes and run only the fresh download.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 39 — DEXTOR: REPLY-BOX HORIZONTAL SCROLLBAR REMOVED — NO WHITE BAR, LONG LINES WRAP, THIN CYAN VERTICAL SCROLLBAR, REPLY TEXT UNCHANGED — includes BUILD 38's arm re-cut + idle fix.</p>
     <p style="color:#FFD700;font-size:13px;letter-spacing:.15em;margin:0 0 10px;">BUILD 38 — DEXTOR: ARM RE-CUT OPTION B (NARROW SLEEVE, BOTH ARMS) + IDLE ARMS STAY ATTACHED TO THE BODY (WHOLE-CHARACTER SWAY) — REST-POSE COMPOSITE PIXEL-IDENTICAL.</p>
@@ -565,9 +566,12 @@
     <label>Model</label><input id="setModel" placeholder="mistral-medium-latest">
     <label>API Key (blank = keep saved key)</label><input id="setApiKey" type="password" placeholder="Mistral key">
     <label>Fallback Provider</label><input id="setFbProvider" placeholder="openai">
+    <label>Fallback Base URL</label><input id="setFbBaseUrl" placeholder="https://generativelanguage.googleapis.com/v1beta/openai/">
     <label>Fallback Model</label><input id="setFbModel" placeholder="gemini-3.5-flash-lite">
     <label>Fallback API Key (blank = keep saved key)</label><input id="setFbApiKey" type="password" placeholder="">
-    <label>Fallback brains — one per line: provider | base_url | model | api_key (blank key = no key for that brain). Dextor tries them in order when one fails or its quota finishes, and starts each question on the next brain.</label><textarea id="rotationModels" rows="4" placeholder="openai | https://generativelanguage.googleapis.com/v1beta/openai/ | gemini-2.5-flash | "></textarea>
+    <label>Fallback brains — one per line: provider | base_url | model | api_key (blank key = keep saved key). Dextor tries them in order when one fails or its quota finishes, and starts each question on the next brain.</label><textarea id="rotationModels" rows="4" placeholder="openai | https://generativelanguage.googleapis.com/v1beta/openai/ | gemini-2.5-flash | "></textarea>
+    <div id="brainRows"></div>
+    <div class="row"><button class="secondary" id="addBrainBtn">➕ ADD BRAIN</button></div>
     <label>Voice — neural voice name (blank = best available: Ryan / Guy / Aria Online Natural)</label><input id="setVoiceName" placeholder="Microsoft Ryan Online (Natural)">
     <label>Voice pitch (0.5 – 1.5, 1.0 = natural)</label><input id="setVoicePitch" placeholder="1.0">
     <p id="calendarStatus" style="color:var(--muted);font-size:14px;line-height:1.5;">Calendar: not checked yet. Google Calendar is read-only, OAuth only — connect it in Settings (one-time Google sign-in in your own browser). Gmail: read-only, same one-time sign-in.</p>
@@ -2001,6 +2005,84 @@ $("camTestBtn").addEventListener("click", async () => {
    (ERR_FILE_NOT_FOUND, 2026-12-03). The old query form is still
    accepted, so an older link keeps working. */
 const IS_SETTINGS_WINDOW = new URLSearchParams(location.search).get("settings") === "1" || new URLSearchParams((location.hash || "").slice(1)).get("settings") === "1";
+/* BUILD 41: Add Brain rows — one structured row per fallback brain
+   (Provider, Base URL, Model, API Key + a remove ✕). The rows are
+   the source of truth; the textarea above mirrors them live, so
+   Faizan always sees his brains as lines. Keys are never shown
+   back (blank = keep saved key, same rule as the other key
+   fields). A new row is prefilled with provider "openai" and
+   blank base URL / model / key — no model is invented for him. */
+let rotationTextEdited = false; /* user typed in the textarea directly */
+function brainRowEl(spec){
+  spec = spec || {};
+  const row = document.createElement("div");
+  row.className = "brain-row";
+  row.style.cssText = "display:flex;gap:6px;margin:6px 0;flex-wrap:wrap;align-items:center;";
+  const mk = (ph, val, type) => {
+    const inp = document.createElement("input");
+    inp.placeholder = ph; inp.value = val || "";
+    if (type) inp.type = type;
+    inp.style.flex = "1 1 120px";
+    inp.addEventListener("input", syncRotationTextarea);
+    return inp;
+  };
+  const rm = document.createElement("button");
+  rm.className = "secondary"; rm.textContent = "✕"; rm.title = "Remove this brain";
+  rm.addEventListener("click", () => { row.remove(); syncRotationTextarea(); });
+  row.append(mk("Provider", spec.provider), mk("Base URL", spec.base_url),
+    mk("Model", spec.model), mk("API Key (blank = keep)", "", "password"), rm);
+  return row;
+}
+function collectBrainRows(){
+  const out = [];
+  document.querySelectorAll("#brainRows .brain-row").forEach(row => {
+    const inp = row.querySelectorAll("input");
+    const spec = { provider: (inp[0].value || "").trim(),
+      base_url: (inp[1].value || "").trim(),
+      model: (inp[2].value || "").trim(),
+      api_key: (inp[3].value || "").trim() };
+    if (!spec.provider && !spec.model) return; /* blank row: skip */
+    if (!spec.provider) spec.provider = "openai";
+    out.push(spec);
+  });
+  return out;
+}
+function brainRowsToText(rows){
+  return (rows || []).map(s => [s.provider || "openai", s.base_url || "",
+    s.model || "", s.api_key || ""].join(" | ")).join("\n");
+}
+function syncRotationTextarea(){
+  $("rotationModels").value = brainRowsToText(collectBrainRows());
+  rotationTextEdited = false;
+}
+function renderBrainRows(models){
+  const box = $("brainRows");
+  box.innerHTML = "";
+  (models || []).forEach(spec => box.appendChild(brainRowEl(spec || {})));
+  syncRotationTextarea();
+}
+function parseRotationTextToRows(text){
+  /* Mirror of jarvis_build31.parse_rotation_line: one brain per
+     line, provider | base_url | model | api_key; bad lines skipped. */
+  const rows = [];
+  (text || "").split("\n").forEach(line => {
+    const t = (line || "").trim();
+    if (!t || t.startsWith("#")) return;
+    const parts = t.split("|").map(p => p.trim());
+    if (parts.length < 3 || !parts[1] || !parts[2]) return;
+    rows.push({ provider: parts[0] || "openai", base_url: parts[1],
+      model: parts[2], api_key: parts[3] || "" });
+  });
+  return rows;
+}
+$("addBrainBtn").addEventListener("click", () => {
+  $("brainRows").appendChild(brainRowEl({ provider: "openai", base_url: "", model: "", api_key: "" }));
+  syncRotationTextarea();
+  const rows = document.querySelectorAll("#brainRows .brain-row");
+  const last = rows[rows.length - 1];
+  if (last){ const first = last.querySelector("input"); if (first) first.focus(); }
+});
+$("rotationModels").addEventListener("input", () => { rotationTextEdited = true; });
 async function openSettingsPanel(){
   const _api = nativeApi();
   if (_api && typeof _api.native_get_settings === "function"){
@@ -2010,9 +2092,17 @@ async function openSettingsPanel(){
       $("setBaseUrl").value = s.base_url || "";
       $("setModel").value = s.model || "";
       $("setFbProvider").value = s.fallback_provider || "";
+      $("setFbBaseUrl").value = s.fallback_base_url || "";
       $("setFbModel").value = s.fallback_model || "";
       $("setApiKey").value = ""; $("setFbApiKey").value = "";
-      if (typeof s.rotation_text !== "undefined"){ $("rotationModels").value = s.rotation_text || ""; }
+      /* BUILD 41: render one Add-Brain row per saved rotation
+         brain (keys blanked by the server — blank = keep). Fall
+         back to parsing the textarea text when no list came back. */
+      if (Array.isArray(s.rotation_models)){
+        renderBrainRows(s.rotation_models);
+      } else if (typeof s.rotation_text !== "undefined"){
+        renderBrainRows(parseRotationTextToRows(s.rotation_text || ""));
+      }
       $("setVoiceName").value = s.voice_name || "";
       $("setVoicePitch").value = (s.voice_pitch != null ? s.voice_pitch : 1.0);
       $("calendarStatus").textContent = "Calendar: " + (s.calendar_connected ? "connected (read-only, Google Calendar)." : "not connected yet — one-time Google sign-in in your own browser, read-only.") + " Gmail: " + (s.gmail_connected ? "connected (read-only)." : "not connected yet.");
@@ -2042,7 +2132,7 @@ async function openSettingsPanel(){
       }
       checkPrinterStatus();
       state.voiceName = s.voice_name || "";
-      $("setStatus").textContent = "Main key saved: " + (s.api_key_saved ? "yes" : "no") + " · Fallback key saved: " + (s.fallback_api_key_saved ? "yes" : "no") + ". Leave a key blank to keep it.";
+      $("setStatus").textContent = "Main key saved: " + (s.api_key_saved ? "yes" : "no") + " · Fallback key saved: " + (s.fallback_api_key_saved ? "yes" : "no") + " · Fallback brains: " + (Array.isArray(s.rotation_models) ? s.rotation_models.length : 0) + ". Leave a key blank to keep it.";
     }catch(e){ $("setStatus").textContent = "Could not load settings, Sir."; }
   } else {
     $("setStatus").textContent = "Settings are only available inside JARVIS.exe, Sir — in this browser demo, edit %APPDATA%\\NovaAgent\\config.json by hand, then restart JARVIS.";
@@ -2109,6 +2199,12 @@ $("setSaveBtn").addEventListener("click", async () => {
     $("setStatus").textContent = "Settings are only available inside JARVIS.exe, Sir.";
     return;
   }
+  /* BUILD 41: rows are the source of truth for fallback brains.
+     If the user edited the textarea directly, re-parse it into
+     rows first; otherwise serialize the rows into the textarea.
+     Either way the saved rotation_text matches what is on screen. */
+  if (rotationTextEdited){ renderBrainRows(parseRotationTextToRows($("rotationModels").value)); }
+  else { syncRotationTextarea(); }
   const payload = {
     provider: $("setProvider").value, base_url: $("setBaseUrl").value, model: $("setModel").value,
     api_key: $("setApiKey").value,
@@ -2122,19 +2218,21 @@ $("setSaveBtn").addEventListener("click", async () => {
     autopilot_enabled: state.autopilot, youtube_autopilot_enabled: state.youtubeAutopilot,
     voice_per_language: {urdu: $("voiceUrdu").value, english: $("voiceEnglish").value, hindi: $("voiceHindi").value},
     watched_sites: $("watchedSites").value.split("\n").map(s => s.trim()).filter(Boolean),
-    fallback_provider: $("setFbProvider").value, fallback_model: $("setFbModel").value,
+    fallback_provider: $("setFbProvider").value, fallback_base_url: $("setFbBaseUrl").value,
+    fallback_model: $("setFbModel").value,
     fallback_api_key: $("setFbApiKey").value,
     rotation_text: $("rotationModels").value
   };
   try{
     const msg = await _api.native_save_settings(JSON.stringify(payload));
     $("setStatus").textContent = msg;
-    await typeLine(msg, "ai");
-    // Close immediately — in the full HUD that closes the panel, in
-    // the standalone Settings window (BUILD 32) it closes just that
-    // window. Never a tray quit, never a restart. The saved brain is
-    // used on the next message.
-    closeSettingsPanel();
+    try{ await typeLine(msg, "ai"); }catch(e){ /* a chat-typing failure must not mask a good save */ }
+    // BUILD 41: show the saved message for ~1.5 s before closing,
+    // so Faizan can SEE the save took (the old code closed at once,
+    // so a silent failure looked identical to success). Cancel /
+    // Back still close immediately; a close that already happened
+    // is not repeated.
+    setTimeout(() => { if ($("settingsPanel").classList.contains("open")) closeSettingsPanel(); }, 1500);
   }catch(e){ $("setStatus").textContent = "Settings not saved, Sir."; }
 });
 $("minBtn").addEventListener("click", async () => {

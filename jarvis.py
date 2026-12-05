@@ -161,6 +161,15 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b37 = None
 
+# BUILD 41 — DEXTOR: CAT FORM BACKCOLOR TRANSPARENT (the white
+# rectangle is the Form's opaque BackColor showing through the
+# transparent WebView2) + ARMS ALL-WHITE (no black shirt piece
+# moves with the arm)
+try:
+    import jarvis_build41 as b41
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b41 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -2273,18 +2282,30 @@ class JsApi:
             if str(data.get("fallback_api_key") or "").strip():
                 fb["api_key"] = str(data["fallback_api_key"]).strip()
             # BUILD 31: rotation brains from Settings — the textarea
-            # text wins when present, else a list of spec dicts. A
-            # blank key on a line stays blank (no key is looked up
-            # for it): that brain's calls fail plainly, as the
-            # Settings label says. Keys already saved are NOT merged
-            # back in — re-type a key on its line to set it.
+            # text wins when present, else a list of spec dicts.
+            # BUILD 41: keys are NEVER shown back (blanked on load),
+            # so a blank key on a line must NOT wipe the saved key:
+            # merge_rotation_keys keeps a saved key when the line's
+            # provider + base URL + model match a saved brain and
+            # the line's key is blank; a typed key always wins.
+            # Without this, merely opening Settings and saving
+            # erased every saved rotation key (Faizan, 2026-12-05:
+            # "settings save hi nhi hui").
             if b31 is not None:
+                _saved_rot = [s for s in (cfg.get("rotation_models") or [])
+                              if isinstance(s, dict)]
                 if isinstance(data.get("rotation_text"), str):
-                    cfg["rotation_models"] = b31.parse_rotation_text(
+                    _parsed = b31.parse_rotation_text(
                         data["rotation_text"])
+                    cfg["rotation_models"] = (
+                        b41.merge_rotation_keys(_parsed, _saved_rot)
+                        if b41 is not None else _parsed)
                 elif isinstance(data.get("rotation_models"), list):
-                    cfg["rotation_models"] = b31.coerce_rotation_models(
+                    _coerced = b31.coerce_rotation_models(
                         data["rotation_models"])
+                    cfg["rotation_models"] = (
+                        b41.merge_rotation_keys(_coerced, _saved_rot)
+                        if b41 is not None else _coerced)
             if "voice_name" in data:
                 cfg["voice_name"] = str(data["voice_name"] or "").strip()
             if "voice_pitch" in data:
@@ -2385,8 +2406,20 @@ class JsApi:
                 self._app._agent_snap = None
             except Exception:  # noqa: BLE001 — cache reset is best-effort
                 pass
-            return ("Settings saved, Sir — the new brain will be used on your next "
-                    "message, no restart needed. Try 'hello' to test it.")
+            # BUILD 41: the save message echoes WHAT was saved
+            # (main model + how many fallback brains), so Faizan can
+            # SEE the save took before the window closes — the old
+            # message said only "saved" and the window closed at
+            # once, so a silent failure looked identical to success.
+            _saved_model = str(cfg.get("model") or "").strip()
+            _saved_provider = str(cfg.get("provider") or "").strip()
+            _rot_count = len(cfg.get("rotation_models") or [])
+            return ("Settings saved, Sir — main brain is now "
+                    "%s (%s), %d fallback brain(s) saved. "
+                    "The new brain will be used on your next "
+                    "message, no restart needed. Try 'hello' to test it."
+                    % (_saved_model or "(no model)",
+                       _saved_provider or "(no provider)", _rot_count))
         except Exception as e:  # noqa: BLE001
             log_error("native_save_settings", e)
             return "Settings not saved — something went wrong, Sir. It is in jarvis.log."
@@ -4253,19 +4286,29 @@ def _run_mini(app):
             except Exception:  # noqa: BLE001 — one window failing
                 pass           # must not block the others
     app._on_quit = _quit_mini
-    # BUILD 36 — force the cat window TRULY transparent (Faizan,
-    # 2026-12-04: the cat window opened as a WHITE box and the
-    # white character was invisible against it). pywebview's
-    # transparent=True relies on DWM, and on his PC it is not
-    # taking effect. This thread finds the cat window by title and
-    # forces the same DWM transparency pywebview uses (backdrop
-    # NONE + blur-behind with an empty region), retrying until the
-    # window appears. It only touches the window background — the
+    # BUILD 41 — force the cat window TRULY transparent (Faizan,
+    # 2026-12-05, on BUILD 40: the white rectangle is still there).
+    # Root cause: pywebview sets the WebView2 background
+    # transparent but NEVER sets the Form's BackColor, so the
+    # transparent WebView2 shows the Form's opaque white BackColor.
+    # This thread sets the cat Form's BackColor to Transparent
+    # (via the pywebview Window's native Form) AND applies the
+    # BUILD 36 DWM calls (backdrop NONE + blur-behind with an
+    # empty region). It only touches the window background — the
     # character's own black parts (sunglasses, shirt) are opaque
     # web pixels and stay visible. It runs on its own thread
     # because webview.start() blocks; the helper returns once the
-    # window is found and DWM is applied (or after ~30s).
-    if b36 is not None:
+    # window is found and transparency is applied (or after ~30s).
+    # If b41 is unavailable, fall back to the BUILD 36 DWM-only
+    # thread.
+    if b41 is not None:
+        try:
+            threading.Thread(
+                target=b41.force_cat_window_transparency,
+                kwargs={"window": cat, "title": "Dextor"}, daemon=True).start()
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
+    elif b36 is not None:
         try:
             threading.Thread(
                 target=b36.force_cat_window_transparency,
