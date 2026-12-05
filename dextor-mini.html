@@ -15,7 +15,19 @@
     box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 12px;
     display: flex; flex-direction: column; gap: 8px; }
   .title { color: #FFD700; font-size: 12px; font-weight: 700; letter-spacing: .3em; }
-  #reply { flex: 1; color: #cfeef7; font-size: 14px; line-height: 1.45; overflow: auto; }
+  /* BUILD 39 — the reply box showed a white HORIZONTAL scrollbar
+     whenever a long line overflowed sideways (overflow: auto).
+     Faizan circled it and asked to remove it. Now: no horizontal
+     scrollbar ever (overflow-x: hidden), long words wrap instead
+     (overflow-wrap / word-break), vertical scroll only when needed,
+     and the vertical scrollbar is a thin cyan bar to match the
+     theme instead of the default white one. The reply text itself
+     is unchanged and still shows in the same box. */
+  #reply { flex: 1; color: #cfeef7; font-size: 14px; line-height: 1.45;
+    overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; word-break: break-word; }
+  #reply::-webkit-scrollbar { width: 6px; }
+  #reply::-webkit-scrollbar-thumb { background: rgba(0,229,255,.45); border-radius: 3px; }
+  #reply::-webkit-scrollbar-track { background: transparent; }
   .row { display: flex; gap: 8px; }
   #cmdInput { flex: 1; background: rgba(0,229,255,.08); color: #fff;
     border: 1px solid rgba(0,229,255,.5); border-radius: 8px;
