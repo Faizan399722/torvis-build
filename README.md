@@ -727,3 +727,45 @@ is white, so on a white rectangle only its black parts show and
 it looks half-loaded. Same fix as (1); no separate fix.
 The mini title now says BUILD 42 and the Settings list tops at
 BUILD 42. Tests 1078 + new (see tests/test_build42.py).
+
+## BUILD 43 — white background: ARGB read-back + loaded-event re-set
+
+Faizan (2026-12-07) confirmed he IS running BUILD 42 (the mini
+title says BUILD 42), yet the white background is STILL there
+(screenshot: a white rectangle behind the character; the shirt IS
+black and DOES load, just with a delay). But the BUILD 42
+jarvis.log proves the code path works: the before_show handler
+ran, native BrowserForm was found, BackColor was set to
+Transparent, webview WebView2 was found, DefaultBackgroundColor
+was set to Transparent, the read-back returned a Color object,
+and the b41 fallback thread returned True — NO errors anywhere.
+And Faizan confirmed on his PC: WebView2 Runtime 158.0.4370.61
+(recent — fully supports transparent background), Windows
+"Transparency effects" already ON, DWM composition True. So the
+code sets everything without error, the runtime supports it,
+Windows transparency is on, DWM is on — yet the background is
+still white. Two hypotheses remain, and BUILD 42's log cannot
+distinguish them: (H1) the set operations succeed but the VALUES
+are not actually Transparent — the log only shows the Color
+object repr, never its ARGB, so a value silently staying White
+(A=255) looks identical to Transparent (A=0); (H2) the set
+happens too early, before the WebView2 Core is fully initialised,
+and the value is reset to White afterwards.
+Fix (jarvis_build43.py, wired in _run_mini): (1) read both
+values back after setting them and log their ARGB explicitly —
+"ARGB=(0,255,255,255)" is Transparent, "ARGB=(255,255,255,255)"
+is opaque White, unambiguous; the before_show handler in
+jarvis_build42.py now logs ARGB read-backs too (its old
+object-repr line is kept). (2) Register a handler on the
+pywebview Window's `loaded` event (fires after the page loads)
+that re-sets BackColor + DefaultBackgroundColor to Transparent
+and logs their ARGB before/after — the second attempt in case
+the before_show set was too early. The loaded event runs on a
+background thread, so the re-set is marshalled to the UI thread
+with form.Invoke when InvokeRequired (same pattern as BUILD 41);
+the before_show path stays Invoke-free. (3) Log the pywebview
+version the exe actually uses (requirements.txt pins >=6.2.1,
+but the Actions build may install a newer one). The b41 fallback
+thread is kept. The mini title now says BUILD 43 and the
+Settings list tops at BUILD 43. Tests 1110 + new (see
+tests/test_build43.py).
