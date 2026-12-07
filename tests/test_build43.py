@@ -359,11 +359,19 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertIn("import jarvis_build43 as b43", JARVIS_SRC)
 
     def test_loaded_registered_before_webview_start(self):
+        # BUILD 44 supersedes this: b43.register_loaded is NO
+        # LONGER called from _run_mini. The BUILD 43 handler hangs
+        # on native.webview from the background thread, and
+        # pywebview runs loaded handlers sequentially in ONE
+        # background thread — so a hanging b43 handler would block
+        # b44's handler from ever running. Only b44 registers a
+        # loaded handler now (before webview.start()).
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
         mini = mini[:mini.index("def _run_headless")]
-        self.assertIn("b43.register_loaded(cat, log=_b43_log)", mini)
+        self.assertNotIn("b43.register_loaded(cat, log=_b43_log)", mini)
+        self.assertIn("b44.register_loaded(cat, log=_b44_log)", mini)
         self.assertLess(
-            mini.index("b43.register_loaded(cat, log=_b43_log)"),
+            mini.index("b44.register_loaded(cat, log=_b44_log)"),
             mini.index("\n    webview.start()"))
 
     def test_pywebview_version_logged_in_mini(self):
@@ -382,22 +390,29 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(f) BUILD 43 marker in the mini title + Settings list."""
+    """(f) BUILD 43 marker in the mini title + Settings list.
+
+    BUILD 44 supersedes the marker: the mini title now reads
+    BUILD 44 and the Settings list tops at BUILD 44 (the BUILD 43
+    line lives on in the list). The b43 module constants are
+    unchanged — only the live UI marker moved to 44.
+    """
 
     def test_mini_title_build43(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 43</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 42</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 44</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 43</span>', mini)
 
     def test_settings_list_starts_build43(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        for line in (b43.SETTINGS_BUILD43_LINE, b43.SETTINGS_BUILD42_LINE,
+        for line in ("BUILD 44", b43.SETTINGS_BUILD43_LINE,
+                     b43.SETTINGS_BUILD42_LINE,
                      b43.SETTINGS_BUILD41_LINE, b43.SETTINGS_BUILD40_LINE,
                      b43.SETTINGS_BUILD39_LINE, b43.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
         self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 42"))
         self.assertLess(hud.index("BUILD 42"), hud.index("BUILD 41"))
-        self.assertLess(hud.index("BUILD 41"), hud.index("BUILD 40"))
 
 
 class TestBuildListsAndReadme(unittest.TestCase):
