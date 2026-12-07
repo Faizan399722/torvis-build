@@ -200,6 +200,24 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b43 = None
 
+# BUILD 44 — DEXTOR: WHITE BACKGROUND, UI-THREAD-ONLY WebView2 ACCESS
+# (Faizan, 2026-12-07, on BUILD 43: the white background is still
+# there; the BUILD 43 log shows the loaded handler HUNG right after
+# reading BackColor (ARGB=(0,255,255,255) — Transparent, proven),
+# when it tried to touch native.webview / DefaultBackgroundColor
+# from the BACKGROUND thread. WinForms controls are not thread-safe
+# off the UI thread. BUILD 44 marshals the ENTIRE loaded operation
+# — read both ARGBs, set both to Transparent, read both back — to
+# the UI thread in ONE Invoke, so it cannot hang. NOTE: b43's
+# register_loaded is NO LONGER called — pywebview runs loaded
+# handlers sequentially in ONE background thread (event.py), so
+# the hanging b43 handler would block b44's handler from ever
+# running. b43's module stays (ARGB helpers + version log).)
+try:
+    import jarvis_build44 as b44
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b44 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -4370,8 +4388,27 @@ def _run_mini(app):
             b43.log_pywebview_version(_b43_log)
         except Exception:  # noqa: BLE001 — version log is best-effort
             pass
+        # NOTE: b43.register_loaded is deliberately NOT called here.
+        # The BUILD 43 loaded handler hangs on native.webview from
+        # the background thread, and pywebview runs loaded handlers
+        # sequentially in ONE background thread (event.py) — so a
+        # hanging b43 handler would block the b44 handler below
+        # from ever running. b44 (next block) is the only loaded
+        # handler; b43's module stays for its helpers + version log.
+    # BUILD 44 — UI-thread-only loaded handler (Faizan, 2026-12-07,
+    # on BUILD 43: the loaded handler hung after reading BackColor
+    # because it touched native.webview from the background thread.
+    # b44 marshals the whole read/set/read-back to the UI thread
+    # in ONE Invoke, so it cannot hang. Registered here, after the
+    # cat window is created and BEFORE webview.start().
+    def _b44_log(line):
         try:
-            b43.register_loaded(cat, log=_b43_log)
+            log_error("BUILD44", line)
+        except Exception:  # noqa: BLE001 — logging never crashes
+            pass
+    if b44 is not None:
+        try:
+            b44.register_loaded(cat, log=_b44_log)
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
     # BUILD 41 — force the cat window TRULY transparent (Faizan,

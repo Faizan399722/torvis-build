@@ -769,3 +769,46 @@ but the Actions build may install a newer one). The b41 fallback
 thread is kept. The mini title now says BUILD 43 and the
 Settings list tops at BUILD 43. Tests 1110 + new (see
 tests/test_build43.py).
+
+## BUILD 44 — white background: UI-thread-only WebView2 access
+
+Faizan (2026-12-07) confirmed he IS running BUILD 43 (the mini
+title says BUILD 43), yet the white background is STILL there.
+But the BUILD 43 jarvis.log revealed the EXACT failure point:
+it has only five BUILD43 lines — pywebview version unknown;
+loaded handler registered; handler ran; native BrowserForm
+found; before re-set BackColor reads back ARGB=(0,255,255,255) —
+and then NOTHING. No DefaultBackgroundColor line, no re-set
+lines, no after re-set lines. So the BUILD 43 loaded handler
+HUNG right after reading BackColor, when it tried to access
+`native.webview` / `wv.DefaultBackgroundColor` from the
+BACKGROUND thread. WinForms controls are not thread-safe:
+touching them from a non-UI thread can hang/deadlock (the
+before_show handler works because it runs synchronously on the
+STA UI thread, while the `loaded` event runs its handlers on a
+background thread). The BackColor read-back PROVES BackColor IS
+Transparent (A=0) — the Form is fine. The WebView2's
+DefaultBackgroundColor is still UNKNOWN (the read never
+finished) and the re-set NEVER RAN. That is why the background
+is still white: the WebView2 is (almost certainly) still opaque
+white.
+Fix (jarvis_build44.py, wired in _run_mini): the loaded handler
+marshals the ENTIRE operation to the UI thread in ONE Invoke —
+read both ARGBs (before), re-set BackColor +
+DefaultBackgroundColor to Transparent, read both ARGBs back
+(after) — all inside a single function passed to the UI thread.
+The handler itself, running on the background thread, ONLY reads
+`window.native` (a plain Python attribute — proven safe by the
+BUILD 43 log reaching "native found") and then calls the single
+UI-thread function; it NEVER touches `native.webview` or
+`DefaultBackgroundColor` on the background thread. The ARGB /
+UI-thread helpers are reused from jarvis_build43 (NOT duplicated
+a third time). IMPORTANT: b43's `register_loaded` is NO LONGER
+called — pywebview 6.2.1 `webview/event.py` runs `loaded`
+handlers sequentially in ONE background thread, so the hanging
+b43 handler would block b44's handler from ever running; b43's
+module stays (helpers + version log), but only b44's loaded
+handler is registered. The b42 before_show handler and the b41
+fallback thread are kept. The mini title now says BUILD 44 and
+the Settings list tops at BUILD 44. Tests 1139 + new (see
+tests/test_build44.py).
