@@ -170,6 +170,19 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b41 = None
 
+# BUILD 42 — DEXTOR: CAT WINDOW TRANSPARENT VIA before_show (the
+# BUILD 41 BackColor set runs on a background thread via
+# form.Invoke and silently fails on Faizan's PC — no log, no
+# trace; before_show runs synchronously on the STA UI thread with
+# native already set, before the first Show, so BackColor +
+# WebView2 DefaultBackgroundColor are set directly, NO Invoke) +
+# FULL ARM (shoulder-to-hand) + jarvis.log transparency trace.
+# The b41 background thread is KEPT as a fallback (below).
+try:
+    import jarvis_build42 as b42
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b42 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -4286,6 +4299,37 @@ def _run_mini(app):
             except Exception:  # noqa: BLE001 — one window failing
                 pass           # must not block the others
     app._on_quit = _quit_mini
+    # BUILD 42 — force the cat window TRULY transparent via
+    # before_show (Faizan, 2026-12-07, on BUILD 41: the white
+    # rectangle is still there even though he IS running BUILD 41).
+    # BUILD 41's BackColor set runs on a background thread via
+    # form.Invoke with a pythonnet Action delegate, and if Invoke
+    # or the delegate throws it fails SILENTLY (no log, no trace)
+    # and falls back to DWM-only, which cannot fix an opaque Form.
+    # before_show runs synchronously on the STA UI thread (its
+    # Event has should_lock=True), AFTER BrowserForm(...) returns
+    # (so cat.native is set and the handle exists) and BEFORE the
+    # first Show — so the handler sets, DIRECTLY (NO form.Invoke,
+    # NO delegate): cat.native.BackColor = Transparent AND
+    # cat.native.webview.DefaultBackgroundColor = Transparent, and
+    # logs every step to jarvis.log (area BUILD42) so a still-white
+    # window is diagnosable from the log instead of another blind
+    # guess. Registered here, after the cat window is created and
+    # BEFORE webview.start() (before_show fires inside start()).
+    # It only touches the window background — the character's own
+    # black parts (sunglasses, shirt) are opaque web pixels and
+    # stay visible. If b42 is unavailable, the b41 fallback thread
+    # below still runs.
+    def _b42_log(line):
+        try:
+            log_error("BUILD42", line)
+        except Exception:  # noqa: BLE001 — logging never crashes
+            pass
+    if b42 is not None:
+        try:
+            b42.register_before_show(cat, log=_b42_log)
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
     # BUILD 41 — force the cat window TRULY transparent (Faizan,
     # 2026-12-05, on BUILD 40: the white rectangle is still there).
     # Root cause: pywebview sets the WebView2 background
@@ -4299,13 +4343,22 @@ def _run_mini(app):
     # web pixels and stay visible. It runs on its own thread
     # because webview.start() blocks; the helper returns once the
     # window is found and transparency is applied (or after ~30s).
-    # If b41 is unavailable, fall back to the BUILD 36 DWM-only
-    # thread.
+    # BUILD 42 keeps it as a FALLBACK in case before_show ever
+    # does not fire; it now logs when it starts and what it
+    # returns (area BUILD42 in jarvis.log). If b41 is unavailable,
+    # fall back to the BUILD 36 DWM-only thread.
     if b41 is not None:
+        def _b41_fallback():
+            _b42_log("fallback thread: b41 force_cat_window_transparency starting")
+            try:
+                ok = b41.force_cat_window_transparency(
+                    window=cat, title="Dextor")
+            except Exception as e:  # noqa: BLE001 — log + stop
+                _b42_log("fallback thread: b41 raised: %r" % (e,))
+                return
+            _b42_log("fallback thread: b41 returned %r" % (ok,))
         try:
-            threading.Thread(
-                target=b41.force_cat_window_transparency,
-                kwargs={"window": cat, "title": "Dextor"}, daemon=True).start()
+            threading.Thread(target=_b41_fallback, daemon=True).start()
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
     elif b36 is not None:
