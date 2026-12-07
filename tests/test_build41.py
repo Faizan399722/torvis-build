@@ -59,6 +59,14 @@ def _composite(paths):
     return np.round(canvas).astype(int)
 
 
+# BUILD 42 arm region (the only place the full-arm re-cut may
+# change): the union of the new arm bboxes, with a margin.
+# x 105-165 / 405-465, y 450-590.
+ARM_REGION = np.zeros((736, 576), dtype=bool)
+ARM_REGION[450:590, 105:165] = True
+ARM_REGION[450:590, 405:465] = True
+
+
 class FakeDwmapi:
     """Records the DWM calls; never touches real Win32."""
     def __init__(self):
@@ -325,16 +333,22 @@ class TestArmsAllWhite(unittest.TestCase):
                             f"{name} has non-white visible pixels")
 
     def test_white_hand_kept(self):
-        # The white hand is intact: same white pixels as the
-        # pre-cut arms in the BUILD 41 fixtures.
+        # The white hand is intact: every pre-cut white pixel
+        # (BUILD 41 fixture) is still white. BUILD 42 adds a
+        # white shoulder cap above the hand, so the old white is
+        # now a SUBSET of the new white, and the added white sits
+        # only in the shoulder-cap region.
         for name, old in (("dextor-part-armL.png", "build41-old-armL.png"),
                           ("dextor-part-armR.png", "build41-old-armR.png")):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             white_new = _vis(new) & (_mean(new) > b41.WHITE_MEAN)
             white_old = _vis(old_im) & (_mean(old_im) > b41.WHITE_MEAN)
-            self.assertTrue((white_new == white_old).all(),
-                            f"{name} white hand changed by the re-cut")
+            self.assertTrue(white_new[white_old].all(),
+                            f"{name} lost white hand pixels in the re-cut")
+            added = white_new & ~white_old
+            self.assertTrue(added[~ARM_REGION].sum() == 0,
+                            f"{name} added white outside the arm region")
             self.assertGreater(white_new.sum(), 3000,
                                f"{name} white hand implausibly small")
 
@@ -347,6 +361,15 @@ class TestArmsAllWhite(unittest.TestCase):
 
 
 class TestBodyHoldsRemovedPixels(unittest.TestCase):
+    # BUILD 42: the white shoulder cap re-covers part of the
+    # strip (1,474 px in armL, 1,415 px in armR) as white fur, so
+    # the pixels still absent from the arm (vs the pre-BUILD-41
+    # arm) are now 3,278 / 2,825 instead of 4,752 / 4,240. Those
+    # still-removed pixels are still in the body, and the body
+    # lost nothing.
+    REMOVED_COUNTS = {"dextor-part-armL.png": 3278,
+                      "dextor-part-armR.png": 2825}
+
     def test_body_holds_every_removed_pixel(self):
         body = _load("dextor-part-body.png")
         for name, old in (("dextor-part-armL.png", "build41-old-armL.png"),
@@ -354,8 +377,9 @@ class TestBodyHoldsRemovedPixels(unittest.TestCase):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             removed = _vis(old_im) & ~_vis(new)
-            self.assertGreater(removed.sum(), 4000,
-                               f"{name}: too few pixels removed?")
+            self.assertEqual(int(removed.sum()),
+                             self.REMOVED_COUNTS[name],
+                             f"{name}: removed count changed")
             self.assertTrue((body[removed] == old_im[removed]).all(),
                             f"body does not hold the removed pixels from {name}")
             # and the body did not lose anything it already had
@@ -366,10 +390,13 @@ class TestBodyHoldsRemovedPixels(unittest.TestCase):
                             "body lost pixels it already had")
 
     def test_removed_counts(self):
-        # ArmL lost 4,752 px, armR 4,240 px (strip + outline + grey).
+        # BUILD 41 removed 4,752 px (armL) / 4,240 px (armR)
+        # (strip + outline + grey). BUILD 42's shoulder cap
+        # re-covers 1,474 / 1,415 of those as white fur, so the
+        # pixels still absent are 3,278 / 2,825.
         for name, old, expected in (
-                ("dextor-part-armL.png", "build41-old-armL.png", 4752),
-                ("dextor-part-armR.png", "build41-old-armR.png", 4240)):
+                ("dextor-part-armL.png", "build41-old-armL.png", 3278),
+                ("dextor-part-armR.png", "build41-old-armR.png", 2825)):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             removed = _vis(old_im) & ~_vis(new)
@@ -379,6 +406,10 @@ class TestBodyHoldsRemovedPixels(unittest.TestCase):
 
 class TestRestPoseComposite(unittest.TestCase):
     def test_composite_pixel_identical(self):
+        # BUILD 42: the full-arm re-cut adds a white shoulder cap,
+        # so the composite differs from the pre-cut (BUILD 41)
+        # parts ONLY in the arm region; outside it the rest pose
+        # is unchanged.
         old_parts = ["dextor-part-tail.png", "dextor-part-legs.png",
                      str(FIX / "build41-old-body.png"),
                      str(FIX / "build41-old-armL.png"),
@@ -390,10 +421,18 @@ class TestRestPoseComposite(unittest.TestCase):
         old_c = _composite([ROOT / p if not str(p).startswith("/") else p
                             for p in old_parts])
         new_c = _composite([ROOT / p for p in new_parts])
-        self.assertEqual(np.abs(new_c - old_c).max(), 0)
-        self.assertEqual((np.abs(new_c - old_c).any(axis=2)).sum(), 0)
+        diff = np.abs(new_c - old_c).any(axis=2)
+        self.assertEqual(diff[~ARM_REGION].sum(), 0,
+                         "re-cut changed pixels outside the arm region")
+        self.assertGreater(diff[ARM_REGION].sum(), 0,
+                           "shoulder cap missing from the composite")
 
     def test_diff_vs_original_unchanged(self):
+        # The re-cut introduces zero new deviation from the
+        # original pixel image OUTSIDE the arm region (the
+        # pre-existing halo diff is identical before and after
+        # there); inside the arm region the shoulder cap is the
+        # only change.
         orig = _load("dextor-character-pixel.png")
         old_c = _composite([ROOT / "dextor-part-tail.png",
                             ROOT / "dextor-part-legs.png",
@@ -409,7 +448,8 @@ class TestRestPoseComposite(unittest.TestCase):
                             ROOT / "dextor-part-head.png"])
         d_old = np.abs(old_c - orig)
         d_new = np.abs(new_c - orig)
-        self.assertTrue((d_old == d_new).all())
+        self.assertTrue((d_old[~ARM_REGION] == d_new[~ARM_REGION]).all(),
+                        "diff vs original changed outside the arm region")
 
 
 class TestJarvisWiring(unittest.TestCase):
@@ -418,9 +458,12 @@ class TestJarvisWiring(unittest.TestCase):
 
     def test_thread_passes_cat_window(self):
         # The transparency thread gets the cat Window object, not
-        # just the title — so it can reach the native Form.
+        # just the title — so it can reach the native Form. BUILD 42
+        # wraps it in a logged _b41_fallback (logs start + return
+        # to jarvis.log) but still passes the cat Window.
         self.assertIn("b41.force_cat_window_transparency", JARVIS_SRC)
-        self.assertIn('kwargs={"window": cat, "title": "Dextor"}', JARVIS_SRC)
+        self.assertIn('window=cat, title="Dextor"', JARVIS_SRC)
+        self.assertIn("_b41_fallback", JARVIS_SRC)
 
     def test_b36_fallback_kept(self):
         # If b41 is unavailable, the BUILD 36 DWM-only thread runs.
