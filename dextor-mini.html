@@ -15,13 +15,14 @@
     box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 12px;
     display: flex; flex-direction: column; gap: 8px; }
   .title { color: #FFD700; font-size: 12px; font-weight: 700; letter-spacing: .3em; }
-  /* BUILD 42 — visible build marker (Faizan, 2026-12-07: he
-     confirmed BUILD 41 in the title yet still saw the white
-     background and the arm separating, so BUILD 42 fixes the
-     character again (before_show UI-thread transparency +
-     full-arm re-cut). The title now shows
-     BUILD 42, so it is obvious at a glance. If this does not
-     say BUILD 42, it is an old exe — delete it and run only
+  /* BUILD 43 — visible build marker (Faizan, 2026-12-07: he
+     confirmed BUILD 42 in the title yet still saw the white
+     background, even though the BUILD 42 log shows every set
+     succeeded — so BUILD 43 logs the ARGB read-backs to prove
+     Transparent (A=0) vs White (A=255) and re-sets both values
+     after the page loads. The title now shows
+     BUILD 43, so it is obvious at a glance. If this does not
+     say BUILD 43, it is an old exe — delete it and run only
      the fresh download. */
   .build-tag { color: #00E5FF; font-size: 10px; font-weight: 700; letter-spacing: .15em; }
   /* BUILD 39 — the reply box showed a white HORIZONTAL scrollbar
@@ -49,7 +50,7 @@
 </head>
 <body>
   <div class="box">
-    <div class="title">D.E.X.T.O.R. <span class="build-tag">BUILD 42</span></div>
+    <div class="title">D.E.X.T.O.R. <span class="build-tag">BUILD 43</span></div>
     <div id="reply">Good evening, Sir. Type below — I am listening.</div>
     <div class="row">
       <input id="cmdInput" type="text" placeholder="Type a command, Sir…" autocomplete="off">
