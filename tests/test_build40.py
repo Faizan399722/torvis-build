@@ -12,20 +12,21 @@ from pathlib import Path
 import jarvis_build40 as b40
 import jarvis_build42 as b42
 import jarvis_build43 as b43
+import jarvis_build44 as b44
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestMiniTitleShowsBuild40(unittest.TestCase):
-    # BUILD 43 supersedes the BUILD 42 marker: the mini title now
-    # reads BUILD 43 (the BUILD 42 line lives on in the Settings
-    # list and in the BUILD 43 comment, so "BUILD 42" still
-    # appears in the file — the title tag itself must say 43).
+    # BUILD 44 supersedes the BUILD 43 marker: the mini title now
+    # reads BUILD 44 (the BUILD 43 line lives on in the Settings
+    # list and in the BUILD 44 comment, so "BUILD 43" still
+    # appears in the file — the title tag itself must say 44).
     def test_title_has_build40_tag(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 43</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 44</span>', mini)
         self.assertIn(b40.MINI_TITLE_CLASS, mini)
-        self.assertNotIn('<span class="build-tag">BUILD 42</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 43</span>', mini)
         # The scrollbar fix from BUILD 39 is still there.
         self.assertIn("overflow-x: hidden", mini)
         self.assertIn("overflow-wrap: anywhere", mini)
@@ -38,20 +39,22 @@ class TestMiniTitleShowsBuild40(unittest.TestCase):
 class TestSettingsListShowsLatestBuilds(unittest.TestCase):
     def test_settings_starts_with_build40(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        # BUILD 43 tops the list, then 42, 41, 40, 39, 38 (newest first).
+        # BUILD 44 tops the list, then 43, 42, 41, 40, 39, 38 (newest first).
+        self.assertIn(b44.SETTINGS_BUILD44_LINE, hud)
         self.assertIn(b43.SETTINGS_BUILD43_LINE, hud)
         self.assertIn(b42.SETTINGS_BUILD42_LINE, hud)
         self.assertIn(b42.SETTINGS_BUILD41_LINE, hud)
         self.assertIn(b40.SETTINGS_BUILD40_LINE, hud)
         self.assertIn(b40.SETTINGS_BUILD39_LINE, hud)
         self.assertIn(b40.SETTINGS_BUILD38_LINE, hud)
+        self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
         self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 42"))
         self.assertLess(hud.index("BUILD 42"), hud.index("BUILD 41"))
         self.assertLess(hud.index("BUILD 41"), hud.index("BUILD 40"))
         self.assertLess(hud.index("BUILD 40"), hud.index("BUILD 39"))
         self.assertLess(hud.index("BUILD 39"), hud.index("BUILD 38"))
-        # BUILD 43 comes before BUILD 32 in the list (newest first).
-        self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 32"))
+        # BUILD 44 comes before BUILD 32 in the list (newest first).
+        self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 32"))
 
 
 class TestBuild40InBuilders(unittest.TestCase):
