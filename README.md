@@ -671,3 +671,59 @@ them live; on load one row is rendered per saved rotation brain.
 The mini title now says BUILD 41 and the Settings list tops at
 BUILD 41. Tests 1021 + new (see tests/test_build41.py and
 tests/test_build41_settings.py).
+
+## BUILD 42 — cat window transparent via before_show + full arm
+
+Faizan (2026-12-07) confirmed he IS running BUILD 41 (the mini
+title says BUILD 41), yet the white background and the arm
+separating are still there. So this is NOT an old exe — the
+BUILD 41 fixes are in the exe but do not work on his PC.
+Investigation (BUILD42-PLAN.md) ruled out old exe / missing
+files / stale cache / page background and found the real causes.
+(1) White background: BUILD 41's BackColor set runs on a
+BACKGROUND thread via form.Invoke with a pythonnet Action
+delegate, and if Invoke or the delegate throws it fails
+SILENTLY — no log, no trace — and falls back to the BUILD 36
+DWM-only path, which cannot fix an opaque Form. Fix
+(jarvis_build42.py, wired in _run_mini): register a
+before_show handler on the cat window. pywebview 6.2.1 sets
+before_show = Event(self, True) (should_lock=True), so its
+handlers run SYNCHRONOUSLY on the calling STA UI thread, and
+create_window() calls before_show.set() AFTER BrowserForm(...)
+returns (so cat.native is set and the handle exists) and
+BEFORE the first Show. The handler sets DIRECTLY, NO
+form.Invoke, NO delegate: cat.native.BackColor =
+System.Drawing.Color.Transparent AND
+cat.native.webview.DefaultBackgroundColor =
+System.Drawing.Color.Transparent (native.webview IS the real
+WebView2 control). Every step is LOGGED to jarvis.log (area
+BUILD42 via log_error): whether native was found, whether the
+handler ran, whether BackColor was set (and any exception
+text), and the WebView2 DefaultBackgroundColor value if
+readable — so if BUILD 42 still shows white, the log tells us
+why instead of another blind guess. The BUILD 41 background
+thread is KEPT as a fallback (it now logs when it starts and
+what it returns). transparent=True and
+background_color="#000000" are unchanged.
+(2) Arms: the arm part was only a hand/forearm blob whose narrow
+24 px neck sat just below the shoulder pivot, so when it rotated
+it swung as a detached diagonal bar (renders prove it) — removing
+black pixels could never fix that; it is geometric, not a colour
+problem. Fix: re-cut the FULL arm (recut_arms.py) — a
+rotation-invariant white shoulder cap (a disc centred on the
+shoulder pivot, radius 26 px, the arm's own fur white) merged
+with the hand blob, so the arm reads as ONE connected limb in
+rest / talking / wave / portal (verified by renders, see
+render_arms.py). The hand's pixels are unchanged, the arm stays
+ALL WHITE (armL 5,111 px, armR 4,691 px, 0 non-white), the body
+part is untouched, and the rest-pose composite is unchanged
+outside the arm region (0 differing pixels vs the BUILD 41
+composite; only the 3,082 px shoulder cap differs, inside the
+arm region). Pre-cut PNGs are saved as
+tests/fixtures/build42-old-*.png. dextor-cat.html was rebuilt
+via build_inline_cat.py (new arm bytes embedded, old absent).
+(3) Character not loading fully: the white background — the cat
+is white, so on a white rectangle only its black parts show and
+it looks half-loaded. Same fix as (1); no separate fix.
+The mini title now says BUILD 42 and the Settings list tops at
+BUILD 42. Tests 1078 + new (see tests/test_build42.py).
