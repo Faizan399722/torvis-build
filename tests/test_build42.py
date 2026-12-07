@@ -35,6 +35,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import jarvis  # noqa: F401  (importing jarvis must keep working)
 import jarvis_build42 as b42
+import jarvis_build43 as b43
 
 ROOT = Path(__file__).resolve().parent.parent
 JARVIS_SRC = (ROOT / "jarvis.py").read_text(encoding="utf-8")
@@ -483,16 +484,21 @@ class TestMarker(unittest.TestCase):
     """(h) BUILD 42 marker in the mini title + Settings list."""
 
     def test_mini_title_build42(self):
+        # BUILD 43 supersedes the BUILD 42 marker: the mini title
+        # now reads BUILD 43 (the BUILD 42 line lives on in the
+        # Settings list, so "BUILD 42" still appears in the file —
+        # the title tag itself must say 43).
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 42</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 41</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 43</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 42</span>', mini)
 
     def test_settings_list_starts_build42(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        for line in (b42.SETTINGS_BUILD42_LINE, b42.SETTINGS_BUILD41_LINE,
-                     b42.SETTINGS_BUILD40_LINE, b42.SETTINGS_BUILD39_LINE,
-                     b42.SETTINGS_BUILD38_LINE):
+        for line in (b43.SETTINGS_BUILD43_LINE, b42.SETTINGS_BUILD42_LINE,
+                     b42.SETTINGS_BUILD41_LINE, b42.SETTINGS_BUILD40_LINE,
+                     b42.SETTINGS_BUILD39_LINE, b42.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 42"))
         self.assertLess(hud.index("BUILD 42"), hud.index("BUILD 41"))
         self.assertLess(hud.index("BUILD 41"), hud.index("BUILD 40"))
 
