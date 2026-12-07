@@ -69,6 +69,14 @@ def _composite(paths):
     return np.round(canvas).astype(int)
 
 
+# BUILD 42 arm region (the only place the full-arm re-cut may
+# change): the union of the new arm bboxes, with a margin.
+# x 105-165 / 405-465, y 450-590.
+ARM_REGION = np.zeros((736, 576), dtype=bool)
+ARM_REGION[450:590, 105:165] = True
+ARM_REGION[450:590, 405:465] = True
+
+
 class TestMarkerAndConstants(unittest.TestCase):
     def test_marker(self):
         self.assertIn("BUILD 38", b38.BUILD38_MARKER)
@@ -110,13 +118,21 @@ class TestRecutArms(unittest.TestCase):
         # BUILD 41: the white hand itself is intact (same white
         # pixels as the pre-cut arms in fixtures); only the black
         # outline / grey edge cells left the hand rows (they are
-        # in the body part now).
+        # in the body part now). BUILD 42 adds a white shoulder
+        # cap above the hand, so the old white is now a SUBSET of
+        # the new white (hand kept whole + cap added), and the
+        # added white sits only in the shoulder-cap region.
         for name, old in (("dextor-part-armL.png", "build38-old-armL.png"),
                           ("dextor-part-armR.png", "build38-old-armR.png")):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
-            self.assertTrue((_is_white(new) == _is_white(old_im)).all(),
-                            f"{name} white hand changed by the re-cut")
+            white_old = _is_white(old_im)
+            white_new = _is_white(new)
+            self.assertTrue(white_new[white_old].all(),
+                            f"{name} lost white hand pixels in the re-cut")
+            added = white_new & ~white_old
+            self.assertTrue(added[~ARM_REGION].sum() == 0,
+                            f"{name} added white outside the arm region")
             # no black outline left in the hand rows
             self.assertEqual(_is_black(new[b38.HAND_Y0:]).sum(), 0,
                              f"{name} still has black in the hand rows")
@@ -165,6 +181,9 @@ class TestRecutBody(unittest.TestCase):
 
 class TestRestPoseComposite(unittest.TestCase):
     def test_composite_pixel_identical(self):
+        # BUILD 42: the full-arm re-cut adds a white shoulder cap,
+        # so the composite differs from the pre-cut parts ONLY in
+        # the arm region; outside it the rest pose is unchanged.
         old_parts = ["dextor-part-tail.png", "dextor-part-legs.png",
                      str(FIX / "build38-old-body.png"),
                      str(FIX / "build38-old-armL.png"),
@@ -176,13 +195,18 @@ class TestRestPoseComposite(unittest.TestCase):
         old_c = _composite([ROOT / p if not str(p).startswith("/") else p
                             for p in old_parts])
         new_c = _composite([ROOT / p for p in new_parts])
-        self.assertEqual(np.abs(new_c - old_c).max(), 0)
-        self.assertEqual((np.abs(new_c - old_c).any(axis=2)).sum(), 0)
+        diff = np.abs(new_c - old_c).any(axis=2)
+        self.assertEqual(diff[~ARM_REGION].sum(), 0,
+                         "re-cut changed pixels outside the arm region")
+        self.assertGreater(diff[ARM_REGION].sum(), 0,
+                           "shoulder cap missing from the composite")
 
     def test_diff_vs_original_unchanged(self):
         # The re-cut introduces zero new deviation from the
-        # original pixel image (the pre-existing halo diff is
-        # identical before and after).
+        # original pixel image OUTSIDE the arm region (the
+        # pre-existing halo diff is identical before and after
+        # there); inside the arm region the shoulder cap is the
+        # only change.
         orig = _load("dextor-character-pixel.png")
         old_c = _composite([ROOT / "dextor-part-tail.png",
                             ROOT / "dextor-part-legs.png",
@@ -198,7 +222,8 @@ class TestRestPoseComposite(unittest.TestCase):
                             ROOT / "dextor-part-head.png"])
         d_old = np.abs(old_c - orig)
         d_new = np.abs(new_c - orig)
-        self.assertTrue((d_old == d_new).all())
+        self.assertTrue((d_old[~ARM_REGION] == d_new[~ARM_REGION]).all(),
+                        "diff vs original changed outside the arm region")
 
 
 # --- Idle-attachment simulation -------------------------------------
