@@ -183,6 +183,23 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b42 = None
 
+# BUILD 43 — DEXTOR: WHITE BACKGROUND, ARGB READ-BACK + loaded
+# RE-SET (Faizan, 2026-12-07, on BUILD 42: the white rectangle is
+# still there even though the BUILD 42 jarvis.log proves the
+# before_show handler ran and set BackColor + DefaultBackgroundColor
+# to Transparent with no error, WebView2 is 158, Transparency
+# effects are ON and DWM is on. The log only shows the Color
+# object repr, never its ARGB — so we still do not know whether
+# the values are really Transparent (A=0) or White (A=255) — and
+# the set may happen too early, before the WebView2 Core is fully
+# initialised. BUILD 43 logs the ARGB read-backs explicitly and
+# re-sets both values again AFTER the page loads (the pywebview
+# `loaded` event), and logs the pywebview version the exe uses.)
+try:
+    import jarvis_build43 as b43
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b43 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -4328,6 +4345,33 @@ def _run_mini(app):
     if b42 is not None:
         try:
             b42.register_before_show(cat, log=_b42_log)
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
+    # BUILD 43 — ARGB read-back + loaded-event re-set (Faizan,
+    # 2026-12-07, on BUILD 42: white background still there even
+    # though the BUILD 42 log shows every set succeeded with no
+    # error. The log never showed the actual ARGB, so H1 is still
+    # open (values may silently stay White, A=255); and the set
+    # may happen too early (H2: before the Core finishes init).
+    # Log the pywebview version the exe uses, then register a
+    # `loaded` handler (fires after the page loads) that re-sets
+    # BackColor + DefaultBackgroundColor to Transparent and logs
+    # their ARGB before/after — the second attempt in case the
+    # before_show set was too early. The b42 before_show handler
+    # above now also logs ARGB read-backs. Registered here, after
+    # the cat window is created and BEFORE webview.start().
+    def _b43_log(line):
+        try:
+            log_error("BUILD43", line)
+        except Exception:  # noqa: BLE001 — logging never crashes
+            pass
+    if b43 is not None:
+        try:
+            b43.log_pywebview_version(_b43_log)
+        except Exception:  # noqa: BLE001 — version log is best-effort
+            pass
+        try:
+            b43.register_loaded(cat, log=_b43_log)
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
     # BUILD 41 — force the cat window TRULY transparent (Faizan,
