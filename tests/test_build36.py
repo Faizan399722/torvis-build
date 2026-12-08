@@ -166,12 +166,16 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertNotIn("background_color='#FFFFFF'", JARVIS_SRC)
 
     def test_dwm_thread_started_in_mini(self):
-        # BUILD 41 is primary: the thread gets the cat Window so
-        # it can set the Form's BackColor Transparent; the BUILD 36
-        # DWM-only thread is kept as the fallback when b41 is
-        # unavailable.
-        self.assertIn("b41.force_cat_window_transparency", JARVIS_SRC)
-        self.assertIn('kwargs={"window": cat, "title": "Dextor"}', JARVIS_SRC)
+        # BUILD 45: the b41 transparency thread is NOT started
+        # (it sets BackColor to Transparent, which would
+        # overwrite the black the glass recipe needs); the BUILD
+        # 36 DWM-only thread (empty-region blur-behind) IS started
+        # directly — it is complementary to glass (same alpha
+        # mechanism).
+        self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
+        self.assertNotIn("_b41_fallback", JARVIS_SRC)
+        self.assertIn("if b36 is not None:", JARVIS_SRC)
+        self.assertNotIn("elif b36 is not None:", JARVIS_SRC)
         self.assertIn("b36.force_cat_window_transparency", JARVIS_SRC)
         self.assertIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
 
