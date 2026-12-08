@@ -170,35 +170,13 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b41 = None
 
-# BUILD 42 — DEXTOR: CAT WINDOW TRANSPARENT VIA before_show (the
-# BUILD 41 BackColor set runs on a background thread via
-# form.Invoke and silently fails on Faizan's PC — no log, no
-# trace; before_show runs synchronously on the STA UI thread with
-# native already set, before the first Show, so BackColor +
-# WebView2 DefaultBackgroundColor are set directly, NO Invoke) +
-# FULL ARM (shoulder-to-hand) + jarvis.log transparency trace.
-# The b41 background thread is KEPT as a fallback (below).
-try:
-    import jarvis_build42 as b42
-except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
-    b42 = None
-
-# BUILD 43 — DEXTOR: WHITE BACKGROUND, ARGB READ-BACK + loaded
-# RE-SET (Faizan, 2026-12-07, on BUILD 42: the white rectangle is
-# still there even though the BUILD 42 jarvis.log proves the
-# before_show handler ran and set BackColor + DefaultBackgroundColor
-# to Transparent with no error, WebView2 is 158, Transparency
-# effects are ON and DWM is on. The log only shows the Color
-# object repr, never its ARGB — so we still do not know whether
-# the values are really Transparent (A=0) or White (A=255) — and
-# the set may happen too early, before the WebView2 Core is fully
-# initialised. BUILD 43 logs the ARGB read-backs explicitly and
-# re-sets both values again AFTER the page loads (the pywebview
-# `loaded` event), and logs the pywebview version the exe uses.)
-try:
-    import jarvis_build43 as b43
-except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
-    b43 = None
+# BUILD 42 / 43 imports removed in BUILD 45: their only uses here
+# were the b42 before_show registration (replaced by the b45 glass
+# handler — b42 set BackColor to Transparent, the opposite of what
+# BUILD 45 needs) and the b43 pywebview-version log (replaced by
+# b45's importlib.metadata version log). Both modules stay in the
+# repo, are still bundled in the exe, and are still imported by
+# jarvis_build44 / jarvis_build45.
 
 # BUILD 44 — DEXTOR: WHITE BACKGROUND, UI-THREAD-ONLY WebView2 ACCESS
 # (Faizan, 2026-12-07, on BUILD 43: the white background is still
@@ -217,6 +195,27 @@ try:
     import jarvis_build44 as b44
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b44 = None
+
+# BUILD 45 — DEXTOR: WHITE BACKGROUND, DWM GLASS + OPAQUE BLACK
+# BackColor (Faizan, 2026-12-07, on BUILD 44: the BUILD 44 log
+# PROVES BackColor AND DefaultBackgroundColor both read back
+# ARGB=(0,255,255,255) = Transparent before AND after the re-set,
+# yet the window still renders white — so a top-level WinForms
+# Form does NOT become see-through from BackColor=Transparent
+# (it paints opaque white); the fix is DWM glass
+# (DwmExtendFrameIntoClientArea margins -1) + Form BackColor =
+# opaque Black (GDI black = transparent ARGB), keeping
+# DefaultBackgroundColor=Transparent and the b36 blur-behind
+# thread. The b42 before_show handler is REPLACED (it set
+# BackColor to Transparent — the opposite of what BUILD 45
+# needs) and the b41 fallback thread is NOT started (it also
+# sets BackColor to Transparent, which would overwrite the
+# black). TransparencyKey is the backup only if glass is proven
+# not to work (BUILD45-PLAN.md §6.2). See jarvis_build45.py.
+try:
+    import jarvis_build45 as b45
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b45 = None
 
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
@@ -4005,6 +4004,14 @@ def _run_mini(app):
     api = JsApi(app)
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
                                 frameless=True, on_top=True, transparent=True,
+                                # BUILD 45 (hygiene, not the fix):
+                                # shadow=False removes a variable —
+                                # in pywebview the shadow branch is
+                                # skipped for transparent windows, so
+                                # it should make no difference, but a
+                                # window shadow has forced an opaque
+                                # rectangle in another framework.
+                                shadow=False,
                                 # BUILD 36 (Faizan, 2026-12-04: the cat
                                 # window opened as a WHITE box and the
                                 # white character was invisible against
@@ -4334,67 +4341,50 @@ def _run_mini(app):
             except Exception:  # noqa: BLE001 — one window failing
                 pass           # must not block the others
     app._on_quit = _quit_mini
-    # BUILD 42 — force the cat window TRULY transparent via
-    # before_show (Faizan, 2026-12-07, on BUILD 41: the white
-    # rectangle is still there even though he IS running BUILD 41).
-    # BUILD 41's BackColor set runs on a background thread via
-    # form.Invoke with a pythonnet Action delegate, and if Invoke
-    # or the delegate throws it fails SILENTLY (no log, no trace)
-    # and falls back to DWM-only, which cannot fix an opaque Form.
-    # before_show runs synchronously on the STA UI thread (its
-    # Event has should_lock=True), AFTER BrowserForm(...) returns
-    # (so cat.native is set and the handle exists) and BEFORE the
-    # first Show — so the handler sets, DIRECTLY (NO form.Invoke,
-    # NO delegate): cat.native.BackColor = Transparent AND
-    # cat.native.webview.DefaultBackgroundColor = Transparent, and
-    # logs every step to jarvis.log (area BUILD42) so a still-white
-    # window is diagnosable from the log instead of another blind
-    # guess. Registered here, after the cat window is created and
-    # BEFORE webview.start() (before_show fires inside start()).
-    # It only touches the window background — the character's own
-    # black parts (sunglasses, shirt) are opaque web pixels and
-    # stay visible. If b42 is unavailable, the b41 fallback thread
-    # below still runs.
-    def _b42_log(line):
+    # BUILD 45 — DWM GLASS + OPAQUE BLACK BackColor (Faizan,
+    # 2026-12-07, on BUILD 44: both values provably Transparent,
+    # window still white — the BackColor=Transparent approach is
+    # exhausted; see jarvis_build45.py). The before_show handler
+    # runs synchronously on the STA UI thread, AFTER
+    # BrowserForm(...) returns (cat.native is set, handle exists)
+    # and BEFORE the first Show, so it sets, DIRECTLY:
+    # cat.native.BackColor = opaque Black, the WebView2
+    # DefaultBackgroundColor = Transparent, and calls
+    # DwmExtendFrameIntoClientArea(-1) — and logs every step +
+    # both ARGB read-backs + the HRESULT to jarvis.log (area
+    # BUILD45). It REPLACES the b42 before_show handler (removed:
+    # b42 set BackColor to Transparent, the opposite of what
+    # BUILD 45 needs; two before_show handlers setting opposite
+    # colours would race). The loaded handler re-applies the glass
+    # call after the page loads. NOTE: b43.register_loaded is
+    # deliberately NOT called — the BUILD 43 loaded handler hangs
+    # on native.webview from the background thread, and pywebview
+    # runs loaded handlers sequentially in ONE background thread,
+    # so it would block the b44/b45 loaded handlers. The
+    # pywebview version is logged via importlib.metadata (6.2.1
+    # has no __version__ — that is why BUILD 43 logged "unknown").
+    # Registered here, after the cat window is created and BEFORE
+    # webview.start(). The b44 loaded handler (next block) is
+    # KEPT — it re-sets the colours on the UI thread and never
+    # hangs.
+    def _b45_log(line):
         try:
-            log_error("BUILD42", line)
+            log_error("BUILD45", line)
         except Exception:  # noqa: BLE001 — logging never crashes
             pass
-    if b42 is not None:
+    if b45 is not None:
         try:
-            b42.register_before_show(cat, log=_b42_log)
-        except Exception:  # noqa: BLE001 — transparency is best-effort
-            pass
-    # BUILD 43 — ARGB read-back + loaded-event re-set (Faizan,
-    # 2026-12-07, on BUILD 42: white background still there even
-    # though the BUILD 42 log shows every set succeeded with no
-    # error. The log never showed the actual ARGB, so H1 is still
-    # open (values may silently stay White, A=255); and the set
-    # may happen too early (H2: before the Core finishes init).
-    # Log the pywebview version the exe uses, then register a
-    # `loaded` handler (fires after the page loads) that re-sets
-    # BackColor + DefaultBackgroundColor to Transparent and logs
-    # their ARGB before/after — the second attempt in case the
-    # before_show set was too early. The b42 before_show handler
-    # above now also logs ARGB read-backs. Registered here, after
-    # the cat window is created and BEFORE webview.start().
-    def _b43_log(line):
-        try:
-            log_error("BUILD43", line)
-        except Exception:  # noqa: BLE001 — logging never crashes
-            pass
-    if b43 is not None:
-        try:
-            b43.log_pywebview_version(_b43_log)
+            b45.log_pywebview_version(_b45_log)
         except Exception:  # noqa: BLE001 — version log is best-effort
             pass
-        # NOTE: b43.register_loaded is deliberately NOT called here.
-        # The BUILD 43 loaded handler hangs on native.webview from
-        # the background thread, and pywebview runs loaded handlers
-        # sequentially in ONE background thread (event.py) — so a
-        # hanging b43 handler would block the b44 handler below
-        # from ever running. b44 (next block) is the only loaded
-        # handler; b43's module stays for its helpers + version log.
+        try:
+            b45.register_before_show(cat, log=_b45_log)
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
+        try:
+            b45.register_loaded(cat, log=_b45_log)
+        except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
     # BUILD 44 — UI-thread-only loaded handler (Faizan, 2026-12-07,
     # on BUILD 43: the loaded handler hung after reading BackColor
     # because it touched native.webview from the background thread.
@@ -4411,44 +4401,35 @@ def _run_mini(app):
             b44.register_loaded(cat, log=_b44_log)
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
-    # BUILD 41 — force the cat window TRULY transparent (Faizan,
-    # 2026-12-05, on BUILD 40: the white rectangle is still there).
-    # Root cause: pywebview sets the WebView2 background
-    # transparent but NEVER sets the Form's BackColor, so the
-    # transparent WebView2 shows the Form's opaque white BackColor.
-    # This thread sets the cat Form's BackColor to Transparent
-    # (via the pywebview Window's native Form) AND applies the
-    # BUILD 36 DWM calls (backdrop NONE + blur-behind with an
-    # empty region). It only touches the window background — the
-    # character's own black parts (sunglasses, shirt) are opaque
-    # web pixels and stay visible. It runs on its own thread
-    # because webview.start() blocks; the helper returns once the
-    # window is found and transparency is applied (or after ~30s).
-    # BUILD 42 keeps it as a FALLBACK in case before_show ever
-    # does not fire; it now logs when it starts and what it
-    # returns (area BUILD42 in jarvis.log). If b41 is unavailable,
-    # fall back to the BUILD 36 DWM-only thread.
-    if b41 is not None:
-        def _b41_fallback():
-            _b42_log("fallback thread: b41 force_cat_window_transparency starting")
-            try:
-                ok = b41.force_cat_window_transparency(
-                    window=cat, title="Dextor")
-            except Exception as e:  # noqa: BLE001 — log + stop
-                _b42_log("fallback thread: b41 raised: %r" % (e,))
-                return
-            _b42_log("fallback thread: b41 returned %r" % (ok,))
-        try:
-            threading.Thread(target=_b41_fallback, daemon=True).start()
-        except Exception:  # noqa: BLE001 — transparency is best-effort
-            pass
-    elif b36 is not None:
+    # BUILD 45 — the BUILD 36 DWM thread runs DIRECTLY (Faizan,
+    # 2026-12-07, on BUILD 44: the b36 empty-region blur-behind
+    # is NOT a no-op — it makes DWM honour the window's alpha —
+    # and the glass fix needs it: the b45 handler paints the Form
+    # black (alpha 0) and extends the frame, and the blur-behind
+    # thread is the same alpha mechanism, so it is complementary
+    # to glass, not redundant. The b41 fallback thread is NOT
+    # started for the cat window in BUILD 45: it sets the Form's
+    # BackColor to Transparent, which would overwrite the black
+    # the glass recipe needs. (b41's module stays in the repo;
+    # only this registration is skipped.) The b36 helper finds
+    # the cat window by title and applies the DWM calls; it runs
+    # on its own thread because webview.start() blocks.
+    if b36 is not None:
         try:
             threading.Thread(
                 target=b36.force_cat_window_transparency,
                 kwargs={"title": "Dextor"}, daemon=True).start()
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
+    # BUILD 45 — WEBVIEW2_DEFAULT_BACKGROUND_COLOR=0 (hygiene,
+    # not the fix): Microsoft documents that a transparent
+    # DefaultBackgroundColor still shows a white FLICKER before
+    # it takes effect; the env var kills that flicker. Faizan's
+    # white is permanent, not a flicker, so this alone would not
+    # fix it — but it removes one variable. setdefault so a
+    # user-set value is respected. Must be set before
+    # webview.start().
+    os.environ.setdefault("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0")
     webview.start()
     app.shutdown()
 

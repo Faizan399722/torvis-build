@@ -812,3 +812,41 @@ handler is registered. The b42 before_show handler and the b41
 fallback thread are kept. The mini title now says BUILD 44 and
 the Settings list tops at BUILD 44. Tests 1139 + new (see
 tests/test_build44.py).
+
+## BUILD 45 — white background: DWM glass + opaque black BackColor
+
+Faizan (2026-12-07) confirmed he IS running BUILD 44 (the mini
+title says BUILD 44), yet the white background is STILL there
+("same thing again"). But the BUILD 44 jarvis.log is COMPLETE —
+the handler did NOT hang — and it PROVES both values are
+Transparent: BackColor AND DefaultBackgroundColor both read back
+ARGB=(0,255,255,255) before AND after the re-set. So the
+BackColor/DefaultBackgroundColor approach is EXHAUSTED: a
+top-level WinForms Form does NOT become see-through from
+BackColor=Transparent (Microsoft's docs: it passes background
+painting to the parent control, and a top-level Form has no
+parent, so it paints opaque white); the WebView2's transparent
+pixels show the Form's opaque white surface. The property values
+were correct and irrelevant.
+Fix (jarvis_build45.py, wired in _run_mini): DWM glass —
+DwmExtendFrameIntoClientArea(hwnd, margins{-1,-1,-1,-1}) in the
+before_show handler (UI thread, before first Show), re-applied
+in the loaded handler — PLUS Form BackColor = opaque Black
+ARGB=(255,0,0,0) (GDI black = transparent ARGB, the glass
+recipe's "paint black" half); DefaultBackgroundColor stays
+Transparent and the b36 empty-region blur-behind thread is KEPT
+(it makes DWM honour the window's alpha — and now the alpha will
+actually be 0). The b42 before_show handler is REPLACED (it set
+BackColor to Transparent — the opposite of what BUILD 45 needs)
+and the b41 fallback thread is NOT started (it would overwrite
+the black); the b44 loaded handler is KEPT. Hygiene: shadow=False
+on the cat window, WEBVIEW2_DEFAULT_BACKGROUND_COLOR=0 before
+webview.start(), pywebview version via importlib.metadata (6.2.1
+has no __version__ — that is why BUILD 43 logged "unknown").
+One cosmetic caveat: glass shows the desktop slightly blurred
+behind the 180x180 window. If glass is proven not to work (log
+shows S_OK + black BackColor and the window is still white), the
+next build is TransparencyKey (BUILD45-PLAN-TRANSPARENCYKEY.md)
+— not another Transparent variant. The mini title now says
+BUILD 45 and the Settings list tops at BUILD 45. Tests 1162 +
+new (see tests/test_build45.py).
