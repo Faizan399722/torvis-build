@@ -359,13 +359,15 @@ class TestAddBrainHud(unittest.TestCase):
 
 class TestBuild41MarkerSettings(unittest.TestCase):
     def test_mini_title_says_build41(self):
-        # BUILD 44 supersedes the BUILD 43 marker: the mini title
-        # now reads BUILD 44.
-        self.assertIn('<span class="build-tag">BUILD 44</span>', MINI)
-        self.assertNotIn('<span class="build-tag">BUILD 43</span>', MINI)
+        # BUILD 45 supersedes the BUILD 44 marker: the mini title
+        # now reads BUILD 45.
+        self.assertIn('<span class="build-tag">BUILD 45</span>', MINI)
+        self.assertNotIn('<span class="build-tag">BUILD 44</span>', MINI)
 
     def test_settings_list_tops_at_build41(self):
-        # BUILD 44 tops the list now; 43 still sits above 42/41/40/39/38.
+        # BUILD 45 tops the list now; 44 still sits above 43/42/41/40/39/38.
+        self.assertIn("BUILD 45", HUD)
+        self.assertLess(HUD.index("BUILD 45"), HUD.index("BUILD 44"))
         self.assertIn("BUILD 44", HUD)
         self.assertLess(HUD.index("BUILD 44"), HUD.index("BUILD 43"))
         self.assertIn("BUILD 43", HUD)
