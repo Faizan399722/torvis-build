@@ -371,51 +371,66 @@ class TestHandlerOrdering(unittest.TestCase):
 
     def test_jarvis_does_not_register_b43_loaded(self):
         # The _run_mini section must NOT call b43.register_loaded
-        # (it would hang and block b44), but MUST call
-        # b44.register_loaded before webview.start().
+        # (it would hang and block b46), but MUST call
+        # b46.register_loaded before webview.start(). (BUILD 46:
+        # the b44 loaded handler is NOT registered either — it
+        # sets BackColor to Transparent, which would overwrite
+        # the magenta key.)
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
         mini = mini[:mini.index("def _run_headless")]
         self.assertNotIn("b43.register_loaded(cat, log=_b43_log)", mini)
-        self.assertIn("b44.register_loaded(cat, log=_b44_log)", mini)
+        self.assertNotIn("b44.register_loaded(cat, log=_b44_log)", mini)
+        self.assertIn("b46.register_loaded(cat, log=_b46_log)", mini)
         self.assertLess(
-            mini.index("b44.register_loaded(cat, log=_b44_log)"),
+            mini.index("b46.register_loaded(cat, log=_b46_log)"),
             mini.index("\n    webview.start()"))
 
 
 class TestJarvisWiring(unittest.TestCase):
-    """jarvis.py wires b44 in (kept) + b45 in; b42 before_show and
-    the b41 fallback thread are OUT (BUILD 45)."""
+    """jarvis.py wires b46 in; b44 loaded + b45 glass are OUT, b42
+    before_show and the b41 fallback thread are OUT (BUILD 46)."""
 
-    def test_imports_b44(self):
-        self.assertIn("import jarvis_build44 as b44", JARVIS_SRC)
+    def test_imports_b44_removed(self):
+        # BUILD 46: the b44 loaded handler is NOT registered (it
+        # sets BackColor to Transparent, which would overwrite the
+        # magenta key), so jarvis.py no longer imports b44. (The
+        # b44 module itself still exists and its own unit tests
+        # still run — this file imports it above.)
+        self.assertNotIn("import jarvis_build44 as b44", JARVIS_SRC)
 
     def test_loaded_registered_before_webview_start(self):
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
         mini = mini[:mini.index("def _run_headless")]
-        self.assertIn("b44.register_loaded(cat, log=_b44_log)", mini)
+        self.assertNotIn("b44.register_loaded(cat, log=_b44_log)", mini)
+        self.assertIn("b46.register_loaded(cat, log=_b46_log)", mini)
         self.assertLess(
-            mini.index("b44.register_loaded(cat, log=_b44_log)"),
+            mini.index("b46.register_loaded(cat, log=_b46_log)"),
             mini.index("\n    webview.start()"))
 
-    def test_pywebview_version_logged_via_b45(self):
-        # BUILD 45: the version log moved to b45
+    def test_pywebview_version_logged_via_b46(self):
+        # BUILD 46: the version log moved to b46
         # (importlib.metadata — 6.2.1 has no __version__).
-        self.assertIn("b45.log_pywebview_version(_b45_log)", JARVIS_SRC)
+        self.assertIn("b46.log_pywebview_version(_b46_log)", JARVIS_SRC)
+        self.assertNotIn("b45.log_pywebview_version(_b45_log)", JARVIS_SRC)
         self.assertNotIn("b43.log_pywebview_version(_b43_log)", JARVIS_SRC)
 
-    def test_before_show_replaced_by_b45(self):
-        # BUILD 45 replaces the b42 before_show handler (it set
-        # BackColor to Transparent — the opposite of what the
-        # glass recipe needs) with the b45 handler.
+    def test_before_show_replaced_by_b46(self):
+        # BUILD 46 replaces the b42 before_show handler (it set
+        # BackColor to Transparent — the opposite of the magenta
+        # key) and the b45 glass handler (it set BackColor to
+        # Black — also the opposite of the key) with the b46
+        # handler.
         self.assertNotIn("b42.register_before_show(cat, log=_b42_log)",
                          JARVIS_SRC)
-        self.assertIn("b45.register_before_show(cat, log=_b45_log)",
+        self.assertNotIn("b45.register_before_show(cat, log=_b45_log)",
+                         JARVIS_SRC)
+        self.assertIn("b46.register_before_show(cat, log=_b46_log)",
                       JARVIS_SRC)
 
     def test_b41_fallback_thread_removed(self):
-        # BUILD 45 does NOT start the b41 fallback thread for the
+        # BUILD 46 does NOT start the b41 fallback thread for the
         # cat window: it sets BackColor to Transparent, which
-        # would overwrite the black the glass recipe needs.
+        # would overwrite the magenta key.
         self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
         self.assertNotIn("_b41_fallback", JARVIS_SRC)
 
@@ -430,12 +445,12 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(e) BUILD 45 marker in the mini title + Settings list."""
+    """(e) BUILD 46 marker in the mini title + Settings list."""
 
     def test_mini_title_build44(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 45</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 44</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 46</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 45</span>', mini)
 
     def test_settings_list_starts_build44(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
@@ -445,6 +460,7 @@ class TestMarker(unittest.TestCase):
                      b44.SETTINGS_BUILD40_LINE, b44.SETTINGS_BUILD39_LINE,
                      b44.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
         self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
         self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 42"))
