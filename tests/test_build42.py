@@ -8,12 +8,13 @@ shown); the b41 fallback thread is kept and logs (static wiring
 check); the full-arm re-cut (shoulder cap present, hand pixels
 unchanged, 0 non-white px in both arms, rest-pose composite
 unchanged outside the arm region); the rebuilt dextor-cat.html
-embeds the new arm PNGs; jarvis.py wiring (BUILD 45: the b42
-handler is REPLACED by the b45 DWM-glass handler — b42 is no
+embeds the new arm PNGs; jarvis.py wiring (BUILD 46: the b42
+handler is REPLACED by the b46 magenta-key handler — b42 is no
 longer imported or registered, the b41 fallback thread is NOT
-started, the b36 DWM thread IS started directly, the b44 loaded
-handler is kept, cat window creation line unchanged); the BUILD
-45 marker; the build lists and README. No network, no windows,
+started, the b36 DWM thread is NOT started, the b44 loaded
+handler is NOT registered, the b45 glass handlers are NOT
+registered, the env var is REMOVED, cat window creation line
+unchanged); the BUILD 46 marker; the build lists and README. No network, no windows,
 no real Win32/.NET calls.
 
 NOTE on (f): the plan says "rest-pose composite diff vs the
@@ -309,8 +310,8 @@ class TestRegisterBeforeShow(unittest.TestCase):
 
 
 class TestJarvisWiring(unittest.TestCase):
-    """(a)+(d) jarvis.py wires b45 in; b42 out, b41 fallback out,
-    b36 DWM thread in (directly), b44 loaded kept."""
+    """(a)+(d) jarvis.py wires b46 in; b45 glass out, b42 out, b41
+    fallback out, b36 DWM thread OUT, b44 loaded OUT, env var OUT."""
 
     def test_b42_not_imported_in_jarvis(self):
         # BUILD 45 replaces the b42 handler (it set BackColor to
@@ -320,51 +321,55 @@ class TestJarvisWiring(unittest.TestCase):
         # tests still run — this file imports it above.)
         self.assertNotIn("import jarvis_build42 as b42", JARVIS_SRC)
 
-    def test_b45_before_show_registered_before_webview_start(self):
+    def test_b46_before_show_registered_before_webview_start(self):
         # register_before_show is called in _run_mini, before
         # the webview.start() CALL in that same function.
         # (webview.start() also appears in _run_window, earlier in
         # the file, and in a comment inside _run_mini, so the check
         # is scoped to _run_mini and to the actual call statement.)
+        # BUILD 46 replaces the b45 glass handler with the
+        # magenta-key handler — b45 is no longer registered.
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
         mini = mini[:mini.index("def _run_headless")]
-        self.assertIn("b45.register_before_show(cat, log=_b45_log)", mini)
+        self.assertIn("b46.register_before_show(cat, log=_b46_log)", mini)
         self.assertLess(
-            mini.index("b45.register_before_show(cat, log=_b45_log)"),
+            mini.index("b46.register_before_show(cat, log=_b46_log)"),
             mini.index("\n    webview.start()"))
+        self.assertNotIn("b45.register_before_show(cat, log=_b45_log)",
+                         JARVIS_SRC)
 
-    def test_no_invoke_in_b45_before_show_handler(self):
-        # The b45 before_show handler runs on the UI thread, so
+    def test_no_invoke_in_b46_before_show_handler(self):
+        # The b46 before_show handler runs on the UI thread, so
         # it must not marshal anything (no Invoke — the b44
         # single-Invoke pattern is for the loaded handler only).
-        b45_src = (ROOT / "jarvis_build45.py").read_text(encoding="utf-8")
-        b45_src = b45_src[b45_src.index("def make_before_show_handler"):]
-        b45_src = b45_src[:b45_src.index("def register_before_show")]
-        self.assertNotIn("_run_on_ui_thread", b45_src)
-        self.assertNotIn("Invoke(", b45_src)
-        # ...while the b45 loaded handler DOES marshal (the
+        b46_src = (ROOT / "jarvis_build46.py").read_text(encoding="utf-8")
+        b46_src = b46_src[b46_src.index("def make_before_show_handler"):]
+        b46_src = b46_src[:b46_src.index("def register_before_show")]
+        self.assertNotIn("_run_on_ui_thread", b46_src)
+        self.assertNotIn("Invoke(", b46_src)
+        # ...while the b46 loaded handler DOES marshal (the
         # BUILD 44 lesson: never touch native.webview off the UI
         # thread).
-        loaded = (ROOT / "jarvis_build45.py").read_text(encoding="utf-8")
+        loaded = (ROOT / "jarvis_build46.py").read_text(encoding="utf-8")
         loaded = loaded[loaded.index("def make_loaded_handler"):]
         loaded = loaded[:loaded.index("def register_loaded")]
         self.assertIn("_run_on_ui_thread", loaded)
 
     def test_b41_fallback_thread_removed(self):
-        # BUILD 45 does NOT start the b41 fallback thread for the
+        # BUILD 46 does NOT start the b41 fallback thread for the
         # cat window: it sets BackColor to Transparent, which
-        # would overwrite the black the glass recipe needs.
+        # would overwrite the magenta key.
         self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
         self.assertNotIn("_b41_fallback", JARVIS_SRC)
         self.assertNotIn("fallback thread: b41", JARVIS_SRC)
 
-    def test_b36_dwm_thread_started_directly(self):
-        # The b36 empty-region blur-behind thread IS kept — it is
-        # complementary to glass (same alpha mechanism) — and it
-        # is started directly now (no elif behind b41).
-        self.assertIn("if b36 is not None:", JARVIS_SRC)
+    def test_b36_dwm_thread_not_started(self):
+        # BUILD 46 tests TransparencyKey ALONE (one variable at a
+        # time) — the b36 empty-region blur-behind thread is NOT
+        # started for the cat window.
+        self.assertNotIn("if b36 is not None:", JARVIS_SRC)
         self.assertNotIn("elif b36 is not None:", JARVIS_SRC)
-        self.assertIn("b36.force_cat_window_transparency", JARVIS_SRC)
+        self.assertNotIn("b36.force_cat_window_transparency", JARVIS_SRC)
 
     def test_cat_window_creation_unchanged(self):
         self.assertIn("transparent=True", JARVIS_SRC)
@@ -503,16 +508,16 @@ class TestBuiltHtml(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(h) BUILD 45 marker in the mini title + Settings list."""
+    """(h) BUILD 46 marker in the mini title + Settings list."""
 
     def test_mini_title_build42(self):
-        # BUILD 45 supersedes the BUILD 44 marker: the mini title
-        # now reads BUILD 45 (the BUILD 44 line lives on in the
-        # Settings list, so "BUILD 44" still appears in the file —
-        # the title tag itself must say 45).
+        # BUILD 46 supersedes the BUILD 45 marker: the mini title
+        # now reads BUILD 46 (the BUILD 45 line lives on in the
+        # Settings list, so "BUILD 45" still appears in the file —
+        # the title tag itself must say 46).
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 45</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 44</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 46</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 45</span>', mini)
 
     def test_settings_list_starts_build42(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
@@ -522,6 +527,7 @@ class TestMarker(unittest.TestCase):
                      b42.SETTINGS_BUILD41_LINE, b42.SETTINGS_BUILD40_LINE,
                      b42.SETTINGS_BUILD39_LINE, b42.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
         self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
         self.assertLess(hud.index("BUILD 43"), hud.index("BUILD 42"))
