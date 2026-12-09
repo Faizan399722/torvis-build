@@ -850,3 +850,46 @@ next build is TransparencyKey (BUILD45-PLAN-TRANSPARENCYKEY.md)
 — not another Transparent variant. The mini title now says
 BUILD 45 and the Settings list tops at BUILD 45. Tests 1162 +
 new (see tests/test_build45.py).
+
+## BUILD 46 — white background: TransparencyKey (magenta #FF00FF) + env var removed
+
+Faizan (2026-12-08) ran BUILD 45 (the mini title says BUILD 45)
+and sent the BUILD45 log: the glass call SUCCEEDED — DWM
+composition True, BackColor opaque Black ARGB=(255,0,0,0),
+DefaultBackgroundColor Transparent ARGB=(0,255,255,255),
+ExtendFrameIntoClientArea HRESULT=0x00000000 (S_OK) twice
+(before_show + loaded re-apply) — yet the white background
+PERSISTED, and the Settings page + chat box went GONE completely
+(the cat WAS visible). So DWM glass is EXHAUSTED too, the same
+way BackColor=Transparent was exhausted by the BUILD 44 log: the
+white is painted below those properties, most likely by
+WebView2's own DirectComposition surface. The missing
+text/Settings windows' prime suspect is the
+WEBVIEW2_DEFAULT_BACKGROUND_COLOR=0 env var — the ONLY BUILD 45
+change affecting ALL WebView2 windows — so BUILD 46 REMOVES it
+entirely; the text and Settings windows go back to exactly how
+BUILD 44 created them.
+Fix (jarvis_build46.py, wired in _run_mini): WinForms
+TransparencyKey = BackColor = magenta #FF00FF (the
+Microsoft/Telerik-documented mechanism for a top-level Form;
+see BUILD45-PLAN-TRANSPARENCYKEY.md — 0 magenta-ish pixels in
+all 6 part PNGs and none in the page source, so the character
+cannot be keyed away; black is unusable as the key because the
+sunglasses, shirt and 'dox' text are black). The before_show
+handler (UI thread, before first Show) sets BackColor +
+TransparencyKey to magenta and DefaultBackgroundColor to
+Transparent, and logs all three ARGB read-backs + whether the
+Form is a layered window (WS_EX_LAYERED — the key must set it)
+to jarvis.log (area BUILD46); the loaded handler re-applies the
+key through the single-Invoke pattern. NOT registered in
+BUILD 46: the glass handlers (Black conflicts with the magenta
+key), the BUILD 44 loaded handler (Transparent overwrites the
+magenta key), the BUILD 42 handler, the BUILD 41 fallback
+thread, and the BUILD 36 DWM thread (one variable at a time —
+TransparencyKey alone). If the BUILD46 log shows the key IS
+applied (layered True) but the box stays white, the colour key
+is not reaching the WebView2 child surface and the next step is
+a direct WebView2 host (plan §4 Option B) — not another
+Transparent variant. The mini title now says BUILD 46 and the
+Settings list tops at BUILD 46. Tests 1209 +
+new (see tests/test_build46.py).
