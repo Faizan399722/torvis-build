@@ -457,24 +457,24 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertIn("import jarvis_build41 as b41", JARVIS_SRC)
 
     def test_b41_thread_removed(self):
-        # BUILD 45: the b41 transparency thread is NOT started
+        # BUILD 46: the b41 transparency thread is NOT started
         # for the cat window — it sets BackColor to Transparent,
-        # which would overwrite the black the glass recipe needs.
-        # (The b41 module stays in the repo; only the registration
-        # is skipped.)
+        # which would overwrite the magenta key. (The b41 module
+        # stays in the repo; only the registration is skipped.)
         self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
         self.assertNotIn('window=cat, title="Dextor"', JARVIS_SRC)
         self.assertNotIn("_b41_fallback", JARVIS_SRC)
 
-    def test_b36_dwm_thread_started_directly(self):
-        # BUILD 45: the b36 empty-region blur-behind thread IS
-        # kept — it is complementary to glass (same alpha
-        # mechanism) — and it is started directly now (no elif
-        # behind b41).
-        self.assertIn("if b36 is not None:", JARVIS_SRC)
+    def test_b36_dwm_thread_not_started(self):
+        # BUILD 46: the b36 empty-region blur-behind thread is NOT
+        # started for the cat window — BUILD 46 tests
+        # TransparencyKey ALONE, one variable at a time. (The b36
+        # module stays in the repo and its import stays; only the
+        # thread is skipped.)
+        self.assertNotIn("if b36 is not None:", JARVIS_SRC)
         self.assertNotIn("elif b36 is not None:", JARVIS_SRC)
-        self.assertIn("b36.force_cat_window_transparency", JARVIS_SRC)
-        self.assertIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
+        self.assertNotIn("b36.force_cat_window_transparency", JARVIS_SRC)
+        self.assertNotIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
 
     def test_cat_window_creation_unchanged(self):
         # transparent=True + black background_color, as before.
