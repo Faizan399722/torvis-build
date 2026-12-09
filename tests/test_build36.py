@@ -166,18 +166,19 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertNotIn("background_color='#FFFFFF'", JARVIS_SRC)
 
     def test_dwm_thread_started_in_mini(self):
-        # BUILD 45: the b41 transparency thread is NOT started
+        # BUILD 46: the b41 transparency thread is NOT started
         # (it sets BackColor to Transparent, which would
-        # overwrite the black the glass recipe needs); the BUILD
-        # 36 DWM-only thread (empty-region blur-behind) IS started
-        # directly — it is complementary to glass (same alpha
-        # mechanism).
+        # overwrite the magenta key); the BUILD 36 DWM-only thread
+        # (empty-region blur-behind) is NOT started either — BUILD
+        # 46 tests TransparencyKey ALONE, one variable at a time.
+        # (The b36 module stays in the repo and its import stays;
+        # only the thread is skipped.)
         self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
         self.assertNotIn("_b41_fallback", JARVIS_SRC)
-        self.assertIn("if b36 is not None:", JARVIS_SRC)
+        self.assertNotIn("if b36 is not None:", JARVIS_SRC)
         self.assertNotIn("elif b36 is not None:", JARVIS_SRC)
-        self.assertIn("b36.force_cat_window_transparency", JARVIS_SRC)
-        self.assertIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
+        self.assertNotIn("b36.force_cat_window_transparency", JARVIS_SRC)
+        self.assertNotIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
 
     def test_no_pop_on_teleport(self):
         # The only pop() call site was the _teleport loop; it is gone.
