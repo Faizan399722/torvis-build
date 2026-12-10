@@ -1,0 +1,93 @@
+# BUILD 47 Spike — DirectComposition visual hosting (manual only)
+#
+# Runs ONLY spike_composition.py on windows-latest. It does NOT build
+# the exe and does NOT touch the main build workflow (build-exe.yml).
+# Triggered manually (workflow_dispatch) so it runs only when asked.
+#
+# The spike is the go/no-go gate for BUILD 47 Option B (see
+# BUILD47-PLAN.md §3). Its console log is the evidence; the final
+# lines are the step-by-step PASS/FAIL table and the GO / NO-GO
+# verdict. Exit code 0 = GO, 1 = NO-GO (the job is marked failed
+# on NO-GO, which is the correct signal — the log artifact is still
+# uploaded either way, via `if: always()`).
+name: BUILD 47 Spike - Composition (manual)
+on:
+  workflow_dispatch:
+jobs:
+  spike:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      # The spike tries these packages in order; each install is
+      # best-effort (continue-on-error) because the spike has a
+      # fallback path for each one and logs which path it used.
+      - name: Install winrt package (best-effort)
+        shell: pwsh
+        continue-on-error: true
+        run: pip install winrt
+
+      - name: Install webview2 package (best-effort)
+        shell: pwsh
+        continue-on-error: true
+        run: pip install webview2
+
+      - name: Install pythonnet + comtypes (best-effort)
+        shell: pwsh
+        continue-on-error: true
+        run: pip install pythonnet comtypes
+
+      # The pythonnet path (step 3b) needs the WebView2 .NET Core
+      # assembly. Download the WebView2 NuGet package, extract it,
+      # point WEBVIEW2_CORE_DLL at the Core DLL, and copy the native
+      # WebView2Loader.dll next to it so the assembly can find it.
+      - name: Download WebView2 .NET SDK (best-effort)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2" -OutFile webview2.nupkg
+          Expand-Archive -Path webview2.nupkg -DestinationPath webview2-sdk -Force
+          $core = Get-ChildItem -Path webview2-sdk -Recurse -Filter "Microsoft.Web.WebView2.Core.dll" | Select-Object -First 1
+          if ($core) {
+            "WEBVIEW2_CORE_DLL=$($core.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "Core DLL: $($core.FullName)"
+            $loader = Get-ChildItem -Path webview2-sdk/runtimes/win-x64/native -Filter "WebView2Loader.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($loader) {
+              Copy-Item $loader.FullName -Destination (Split-Path $core.FullName) -Force
+              Write-Host "WebView2Loader.dll copied next to the Core DLL"
+            } else {
+              Write-Host "WebView2Loader.dll not found under runtimes/win-x64/native (spike will log this)"
+            }
+          } else {
+            Write-Host "Microsoft.Web.WebView2.Core.dll not found in the NuGet package (spike will log this)"
+          }
+
+      # The runner image normally has the WebView2 runtime, but the
+      # evergreen installer guarantees it. Best-effort: if it fails,
+      # the spike still runs and logs the runtime version it finds.
+      - name: Install WebView2 evergreen runtime (best-effort)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile MicrosoftEdgeWebView2Setup.exe
+          Start-Process -FilePath .\MicrosoftEdgeWebView2Setup.exe -ArgumentList "/silent","/install" -Wait
+          Write-Host "WebView2 runtime installer finished"
+
+      - name: Run composition spike
+        shell: pwsh
+        run: |
+          python spike_composition.py > spike-composition.log 2>&1
+          $code = $LASTEXITCODE
+          Get-Content spike-composition.log
+          Write-Host "spike exit code: $code (0 = GO, 1 = NO-GO)"
+          exit $code
+
+      - name: Upload spike log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spike-composition-log
+          path: spike-composition.log
