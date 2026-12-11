@@ -29,6 +29,8 @@ import jarvis  # noqa: F401  (importing jarvis must keep working)
 import jarvis_build43 as b43
 import jarvis_build44 as b44
 import jarvis_build45 as b45
+import jarvis_build46 as b46
+import jarvis_build47 as b47
 
 ROOT = Path(__file__).resolve().parent.parent
 JARVIS_SRC = (ROOT / "jarvis.py").read_text(encoding="utf-8")
@@ -445,21 +447,24 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(e) BUILD 46 marker in the mini title + Settings list."""
+    """(e) BUILD 47 marker in the mini title + Settings list."""
 
     def test_mini_title_build44(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 46</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 45</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
     def test_settings_list_starts_build44(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        for line in (b45.SETTINGS_BUILD45_LINE, b44.SETTINGS_BUILD44_LINE,
+        for line in (b47.SETTINGS_BUILD47_LINE,
+                     b46.SETTINGS_BUILD46_LINE,
+                     b45.SETTINGS_BUILD45_LINE, b44.SETTINGS_BUILD44_LINE,
                      b44.SETTINGS_BUILD43_LINE,
                      b44.SETTINGS_BUILD42_LINE, b44.SETTINGS_BUILD41_LINE,
                      b44.SETTINGS_BUILD40_LINE, b44.SETTINGS_BUILD39_LINE,
                      b44.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
         self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
