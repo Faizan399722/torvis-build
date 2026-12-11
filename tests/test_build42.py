@@ -8,13 +8,15 @@ shown); the b41 fallback thread is kept and logs (static wiring
 check); the full-arm re-cut (shoulder cap present, hand pixels
 unchanged, 0 non-white px in both arms, rest-pose composite
 unchanged outside the arm region); the rebuilt dextor-cat.html
-embeds the new arm PNGs; jarvis.py wiring (BUILD 46: the b42
+embeds the new arm PNGs; jarvis.py wiring (BUILD 47: the b42
 handler is REPLACED by the b46 magenta-key handler — b42 is no
 longer imported or registered, the b41 fallback thread is NOT
 started, the b36 DWM thread is NOT started, the b44 loaded
 handler is NOT registered, the b45 glass handlers are NOT
-registered, the env var is REMOVED, cat window creation line
-unchanged); the BUILD 46 marker; the build lists and README. No network, no windows,
+registered, the env var is REMOVED, the b47 before_show handler
+is registered AFTER the b46 handlers, and the cat window
+creation line drops transparent=True (BUILD 47 candidate (a)));
+the BUILD 47 marker; the build lists and README. No network, no windows,
 no real Win32/.NET calls.
 
 NOTE on (f): the plan says "rest-pose composite diff vs the
@@ -42,6 +44,8 @@ import jarvis_build42 as b42
 import jarvis_build43 as b43
 import jarvis_build44 as b44
 import jarvis_build45 as b45
+import jarvis_build46 as b46
+import jarvis_build47 as b47
 
 ROOT = Path(__file__).resolve().parent.parent
 JARVIS_SRC = (ROOT / "jarvis.py").read_text(encoding="utf-8")
@@ -508,25 +512,28 @@ class TestBuiltHtml(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(h) BUILD 46 marker in the mini title + Settings list."""
+    """(h) BUILD 47 marker in the mini title + Settings list."""
 
     def test_mini_title_build42(self):
-        # BUILD 46 supersedes the BUILD 45 marker: the mini title
-        # now reads BUILD 46 (the BUILD 45 line lives on in the
-        # Settings list, so "BUILD 45" still appears in the file —
-        # the title tag itself must say 46).
+        # BUILD 47 supersedes the BUILD 46 marker: the mini title
+        # now reads BUILD 47 (the BUILD 46 line lives on in the
+        # Settings list, so "BUILD 46" still appears in the file —
+        # the title tag itself must say 47).
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 46</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 45</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
     def test_settings_list_starts_build42(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        for line in (b45.SETTINGS_BUILD45_LINE, b44.SETTINGS_BUILD44_LINE,
+        for line in (b47.SETTINGS_BUILD47_LINE,
+                     b46.SETTINGS_BUILD46_LINE,
+                     b45.SETTINGS_BUILD45_LINE, b44.SETTINGS_BUILD44_LINE,
                      b43.SETTINGS_BUILD43_LINE,
                      b42.SETTINGS_BUILD42_LINE,
                      b42.SETTINGS_BUILD41_LINE, b42.SETTINGS_BUILD40_LINE,
                      b42.SETTINGS_BUILD39_LINE, b42.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
         self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
