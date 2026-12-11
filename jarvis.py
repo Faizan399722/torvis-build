@@ -210,6 +210,22 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b46 = None
 
+# BUILD 47 (candidate (a)) — the spike NO-GO fallback: the
+# DirectComposition spike (spike_composition.py, NOT bundled)
+# returned NO-GO on the Windows runner 2026-12-10 (run
+# 48504289074 — WinRT Compositor not activatable: winrt missing,
+# RoActivateInstance 0x80070005), so Option B does NOT proceed.
+# BUILD 47 falls back to candidate (a) per BUILD47-PLAN.md §3/§6:
+# transparent=True REMOVED from the cat window (see _run_mini)
+# + WS_EX_COMPOSITED set in the before_show handler (see
+# jarvis_build47.py). The b46 TransparencyKey stays exactly as
+# BUILD 46 set it. Hypothesis test, ~10-15% estimated chance —
+# NOT a proven fix.
+try:
+    import jarvis_build47 as b47
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b47 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -3996,12 +4012,24 @@ def _run_mini(app):
     text_url = bundled_file("dextor-mini.html").as_uri()
     api = JsApi(app)
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
-                                frameless=True, on_top=True, transparent=True,
+                                frameless=True, on_top=True,
+                                # BUILD 47 (candidate (a) — the spike
+                                # NO-GO fallback, BUILD47-PLAN.md §3/§6):
+                                # transparent=True is REMOVED for the
+                                # cat window. The b46 handler still
+                                # sets DefaultBackgroundColor =
+                                # Transparent directly on
+                                # native.webview, so the end state is
+                                # the same (magenta key, transparent
+                                # WebView2 background) — but reached
+                                # without SupportsTransparentBackColor
+                                # and without pywebview's Show()/Hide()
+                                # hack (which only runs for transparent
+                                # windows). Hypothesis test, ~10-15%
+                                # estimated chance of fixing the
+                                # flicker — NOT a proven fix.
                                 # BUILD 45 (hygiene, not the fix):
-                                # shadow=False removes a variable —
-                                # in pywebview the shadow branch is
-                                # skipped for transparent windows, so
-                                # it should make no difference, but a
+                                # shadow=False removes a variable — a
                                 # window shadow has forced an opaque
                                 # rectangle in another framework.
                                 shadow=False,
@@ -4009,18 +4037,13 @@ def _run_mini(app):
                                 # window opened as a WHITE box and the
                                 # white character was invisible against
                                 # it): background_color defaults to
-                                # white ('#FFFFFF') in pywebview, and
-                                # that white wins when the transparent
-                                # handling does not take effect. Black
-                                # is the DWM transparent key — with
-                                # blur-behind + per-pixel alpha, black
-                                # background pixels go transparent
-                                # while the character's opaque pixels
-                                # (including its black sunglasses and
-                                # shirt) stay fully visible. So the
-                                # window is black, never white; the
-                                # DWM thread below forces the actual
-                                # transparency. Even if DWM ever
+                                # white ('#FFFFFF') in pywebview, so
+                                # the window is black, never white —
+                                # EdgeChrome.__init__ sets
+                                # DefaultBackgroundColor from it
+                                # (opaque black at init; the b46
+                                # before_show handler then sets it to
+                                # Transparent). Even if the key ever
                                 # failed, the cat would at least be
                                 # visible on black, not invisible on
                                 # white.
@@ -4371,6 +4394,18 @@ def _run_mini(app):
     # importlib.metadata (6.2.1 has no __version__ — that is why
     # BUILD 43 logged "unknown"). Registered here, after the cat
     # window is created and BEFORE webview.start().
+    # BUILD 47 (candidate (a)) — the spike NO-GO fallback
+    # (BUILD47-PLAN.md §3/§6): transparent=True is REMOVED from
+    # the cat create_window call above, and WS_EX_COMPOSITED is
+    # OR'd into the cat window's exstyle in the before_show
+    # handler (jarvis_build47.py, registered after the b46
+    # handlers below, before webview.start()). The b46
+    # TransparencyKey handlers are UNCHANGED — the key stays
+    # exactly as BUILD 46 set it, and the b47 handler touches NO
+    # colour property. Hypothesis test, ~10-15% estimated chance
+    # of fixing the flicker — NOT a proven fix; the log lines
+    # (area BUILD47) prove only that the flag was set, and
+    # Faizan's video proves whether the flicker changed.
     def _b46_log(line):
         try:
             log_error("BUILD46", line)
@@ -4388,6 +4423,22 @@ def _run_mini(app):
         try:
             b46.register_loaded(cat, log=_b46_log)
         except Exception:  # noqa: BLE001 — transparency is best-effort
+            pass
+    # BUILD 47 (candidate (a)) — registered AFTER the b46
+    # handlers above, before webview.start(). The b47 before_show
+    # handler ORs WS_EX_COMPOSITED into the cat window's exstyle
+    # (UI thread, before first Show) and logs the exstyle
+    # before/after to jarvis.log (area BUILD47). It touches NO
+    # colour property — the b46 key is untouched.
+    def _b47_log(line):
+        try:
+            log_error("BUILD47", line)
+        except Exception:  # noqa: BLE001 — logging never crashes
+            pass
+    if b47 is not None:
+        try:
+            b47.register_before_show(cat, log=_b47_log)
+        except Exception:  # noqa: BLE001 — composited flag is best-effort
             pass
     webview.start()
     app.shutdown()

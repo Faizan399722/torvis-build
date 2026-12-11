@@ -893,3 +893,56 @@ a direct WebView2 host (plan §4 Option B) — not another
 Transparent variant. The mini title now says BUILD 46 and the
 Settings list tops at BUILD 46. Tests 1209 +
 new (see tests/test_build46.py).
+
+## BUILD 47 — flicker: candidate (a) — transparent=True removed + WS_EX_COMPOSITED, b46 key kept
+
+Faizan (2026-12-09) ran BUILD 46 (the mini title says BUILD 46)
+and confirmed the white background is GONE ("good now the
+background is gone") and the chat box + Settings are BACK —
+but the character FLICKERS heavily: parts load, then flicker,
+then some disappear again, at pixel level (sometimes the tail
+and half of the head vanish). BUILD47-PLAN.md §1 attributes this
+to DWM compositing the Form's colour-keyed layered bitmap and
+the WebView2 DirectComposition visual on different schedules —
+a child HWND cannot participate in its parent's TransparencyKey.
+The plan's primary fix was Option B (DirectComposition visual
+hosting), gated on a mandatory Windows SPIKE
+(spike_composition.py, NOT bundled in the exe). The spike ran on
+the GitHub Actions Windows runner 2026-12-10 (run 48504289074)
+and returned NO-GO — all six steps FAILED: Step 1 (WinRT
+Compositor) could not be created — the `winrt` package is missing
+(ModuleNotFoundError, its pip install failed silently), the
+`webview2` package exposes no compositor factory, and ctypes
+RoActivateInstance failed with HRESULT 0x80070005
+(E_ACCESSDENIED, compositor class not activatable). Steps 2-6
+were all blocked on step 1. WebView2 runtime 158.0.4370.61 WAS
+present (Step 0). Per BUILD47-PLAN.md §3/§6, Option B does NOT
+proceed — BUILD 47 falls back to candidate (a), which Faizan
+approved 2026-12-10.
+Fix (jarvis_build47.py, wired in _run_mini): (1) remove
+`transparent=True` from the cat window's `create_window` call
+(keep `background_color="#000000"`, `frameless=True`,
+`on_top=True`, `shadow=False`). The b46 handler still sets
+`DefaultBackgroundColor = Transparent` directly on
+`native.webview`, so the end state is the same (magenta key,
+transparent WebView2 background) — but reached without
+`SupportsTransparentBackColor` and without pywebview's
+Show()/Hide() hack. (2) Add `WS_EX_COMPOSITED` (0x02000000) to
+the cat window in a new `before_show` handler (UI thread,
+before first Show), logging the exstyle before/after to
+jarvis.log (area BUILD47). The b46 before_show + loaded
+handlers are UNCHANGED and still registered (the b47 handler
+runs alongside them and touches NO colour property); the b46
+TransparencyKey stays exactly as BUILD 46 set it. Honest
+estimate (plan §2a/§2e): ~10-15% chance of fixing the flicker
+— candidate (a) changes how the Form's own background is
+painted (which sits behind the WebView2 and is keyed out
+anyway), not the layered + DirectComposition combination the
+plan blames. It is a hypothesis test, NOT a proven fix. Do NOT
+claim the flicker is fixed — only Faizan's video on his PC
+proves whether it changed. If it also fails, the next step is
+NOT another colour/property variant — it is to revisit Option
+B's interop path (e.g. a small prebuilt C# helper DLL) or
+Option C (Form.Region), with Faizan's approval. The mini title
+now says BUILD 47 and the Settings list tops at BUILD 47.
+Tests 1265 + new (see tests/test_build47.py).
