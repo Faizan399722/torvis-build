@@ -35,6 +35,7 @@ import jarvis_build43 as b43
 import jarvis_build44 as b44
 import jarvis_build45 as b45
 import jarvis_build46 as b46
+import jarvis_build47 as b47
 
 ROOT = Path(__file__).resolve().parent.parent
 JARVIS_SRC = (ROOT / "jarvis.py").read_text(encoding="utf-8")
@@ -807,9 +808,20 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertIn("b46.log_pywebview_version(_b46_log)", JARVIS_SRC)
 
     def test_cat_window_shadow_false_and_black_background(self):
+        # BUILD 47 (candidate (a)): transparent=True is REMOVED
+        # from the cat create_window call — shadow=False and the
+        # black background stay. The check is scoped to the call
+        # with full-line comments stripped (the BUILD 47 comment
+        # documenting the removal sits between the arguments and
+        # must not count as the argument).
         mini = self._mini()
+        start = mini.index('cat = webview.create_window("Dextor"')
+        end = mini.index("js_api=api)", start) + len("js_api=api)")
+        call = "\n".join(
+            line for line in mini[start:end].splitlines()
+            if not line.lstrip().startswith("#"))
+        self.assertNotIn("transparent=True", call)
         self.assertIn("shadow=False", mini)
-        self.assertIn("transparent=True", mini)
         self.assertIn('background_color="#000000"', mini)
         self.assertNotIn('background_color="#FFFFFF"', mini)
 
@@ -843,21 +855,22 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(g) BUILD 46 marker in the mini title + Settings list."""
+    """(g) BUILD 47 marker in the mini title + Settings list."""
 
     def test_mini_title_build46(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 46</span>', mini)
-        self.assertNotIn('<span class="build-tag">BUILD 45</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
     def test_settings_list_starts_build46(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
-        for line in (b46.SETTINGS_BUILD46_LINE, b46.SETTINGS_BUILD45_LINE,
-                     b46.SETTINGS_BUILD44_LINE, b46.SETTINGS_BUILD43_LINE,
-                     b46.SETTINGS_BUILD42_LINE, b46.SETTINGS_BUILD41_LINE,
-                     b46.SETTINGS_BUILD40_LINE, b46.SETTINGS_BUILD39_LINE,
-                     b46.SETTINGS_BUILD38_LINE):
+        for line in (b47.SETTINGS_BUILD47_LINE, b46.SETTINGS_BUILD46_LINE,
+                     b46.SETTINGS_BUILD45_LINE, b46.SETTINGS_BUILD44_LINE,
+                     b46.SETTINGS_BUILD43_LINE, b46.SETTINGS_BUILD42_LINE,
+                     b46.SETTINGS_BUILD41_LINE, b46.SETTINGS_BUILD40_LINE,
+                     b46.SETTINGS_BUILD39_LINE, b46.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
         self.assertLess(hud.index("BUILD 44"), hud.index("BUILD 43"))
@@ -866,7 +879,8 @@ class TestMarker(unittest.TestCase):
 
 
 class TestBuildListsAndReadme(unittest.TestCase):
-    """(h) Build lists bundle b46 (quote intact) and keep 38-45."""
+    """(h) Build lists bundle b46 (quote intact) and keep 38-45 —
+    and BUILD 47 adds b47 with the closing quote after b46."""
 
     def test_build_lists_include_b46(self):
         for fname in ("appveyor.yml", "build.bat",
@@ -880,6 +894,13 @@ class TestBuildListsAndReadme(unittest.TestCase):
             self.assertIn(
                 '--add-data "jarvis_build45.py;." '
                 '--add-data "jarvis_build46.py;."', text, fname)
+            # BUILD 47: b47 is bundled too, with the closing
+            # quote after jarvis_build46.py;. present.
+            self.assertIn("jarvis_build47.py;.", text, fname)
+            self.assertIn("--hidden-import jarvis_build47", text, fname)
+            self.assertIn(
+                '--add-data "jarvis_build46.py;." '
+                '--add-data "jarvis_build47.py;."', text, fname)
             # All earlier builds are still bundled too.
             for b in ("jarvis_build38", "jarvis_build39",
                       "jarvis_build40", "jarvis_build41",
