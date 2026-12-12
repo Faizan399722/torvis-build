@@ -477,11 +477,13 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertNotIn('kwargs={"title": "Dextor"}', JARVIS_SRC)
 
     def test_cat_window_creation_unchanged(self):
-        # BUILD 47 (candidate (a)): transparent=True is REMOVED
-        # from the cat create_window call — the black
+        # BUILD 48 REVERTS BUILD 47 candidate (a) (Faizan tested
+        # it on his PC 2026-12-11: hands vanishing, tail trail):
+        # transparent=True is RESTORED on the cat create_window
+        # call — the exact BUILD 46 window config; the black
         # background_color stays. The check is scoped to the call
-        # with full-line comments stripped (the BUILD 47 comment
-        # documenting the removal sits between the arguments and
+        # with full-line comments stripped (the BUILD 48 comment
+        # documenting the revert sits between the arguments and
         # must not count as the argument).
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
         start = mini.index('cat = webview.create_window("Dextor"')
@@ -489,7 +491,7 @@ class TestJarvisWiring(unittest.TestCase):
         call = "\n".join(
             line for line in mini[start:end].splitlines()
             if not line.lstrip().startswith("#"))
-        self.assertNotIn("transparent=True", call)
+        self.assertIn("transparent=True", call)
         self.assertIn('background_color="#000000"', JARVIS_SRC)
         self.assertNotIn('background_color="#FFFFFF"', JARVIS_SRC)
 
