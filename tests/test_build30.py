@@ -633,7 +633,14 @@ class TestBuild30ImageCharacter(unittest.TestCase):
             # The sleeve reaches up to the shoulder (y ~385-400).
             self.assertTrue(black[385:410, :].any(), part + " sleeve does not reach the shoulder")
         self.assertIn("CHAR_H * (576 / 736)", HTML)
-        self.assertIn("MeshBasicMaterial({ map: partTexture(src), transparent: true })", HTML)
+        # BUILD 48: the part material gained alphaTest: 0.5
+        # (glow/fringe removal — partial-alpha edge pixels are
+        # discarded instead of blending into a halo). The map +
+        # transparent character material itself is unchanged.
+        self.assertIn("MeshBasicMaterial({ map: partTexture(src),",
+                      HTML)
+        self.assertIn("transparent: true,", HTML)
+        self.assertIn("alphaTest: 0.5 })", HTML)
         # The old built 3D model is gone — no shaped body, head,
         # arms, legs, ears, glasses or mouth meshes. (Word
         # boundaries: "earR" also hides inside "clearRect".)
@@ -782,7 +789,12 @@ class TestBuild30ImageCharacter(unittest.TestCase):
         self.assertIn("IDLE DANCE", HTML)
         self.assertIn("var groove = Math.sin(t * 2.5)", HTML)
         self.assertIn("grooveAmp", HTML)
-        self.assertIn("bodyG.rotation.z = 0.08 * groove * grooveAmp", HTML)
+        # BUILD 38 — the lean moved from bodyG to charG so the
+        # arms stay attached (Faizan, 2026-12-04: arms must not
+        # separate from the body). The lean angle is unchanged;
+        # the whole character leans as one unified body now.
+        self.assertIn("charG.rotation.z = 0.08 * groove * grooveAmp", HTML)
+        self.assertIn("bodyG.rotation.z = 0;", HTML)
         self.assertIn("headG.rotation.z = 0.04 * groove * grooveAmp", HTML)
         self.assertIn("tailG.rotation.z = 0.7 * Math.sin(t * 2.5 + 0.5) * grooveAmp", HTML)
         self.assertIn("if (!state.speaking && !state.anim)", HTML)
