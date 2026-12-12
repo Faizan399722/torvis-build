@@ -2,18 +2,27 @@
 the cat window + WS_EX_COMPOSITED in the before_show handler,
 b46 TransparencyKey kept.
 
+BUILD 48 UPDATE: Faizan tested BUILD 47 on his PC on
+2026-12-11 and it FAILED WORSE (hands vanishing, tail outline
+trail, glow, slow loading), so BUILD 48 REVERTS candidate
+(a): the b47 handler is no longer registered and
+transparent=True is restored. The b47 MODULE unit tests below
+(flag, handler, registration mechanics) are unchanged — the
+module stays in the repo and stays bundled — but the
+jarvis.py wiring assertions now assert the BUILD 48 revert.
+
 Run:  python3 -m unittest discover -s tests -v
 Covers: the WS_EX_COMPOSITED flag (GetWindowLongW / SetWindowLongW,
 GWL_EXSTYLE=-20, WS_EX_COMPOSITED=0x02000000); the before_show
 handler (HWND from native.Handle, flag OR'd in, exstyle before/after
 logged, no colour property touched, no Invoke — it runs on the UI
-thread); registration on before_show; jarvis.py wiring (b47 in,
-registered after the b46 handlers and before webview.start();
-transparent=True ABSENT from the cat create_window call — the
-comments documenting its removal do not count; b46 before_show +
-loaded registrations still present; the b46 key logic untouched;
-the text window and Settings window creation untouched); the
-BUILD 47 marker; the build lists (with the closing quote after
+thread); registration on before_show; jarvis.py wiring (BUILD 48
+revert: b47 imported but NOT registered, transparent=True
+RESTORED on the cat create_window call — the comments
+documenting the revert do not count; b46 before_show + loaded
+registrations still present; the b46 key logic untouched; the
+text window and Settings window creation untouched); the
+BUILD 48 marker; the build lists (with the closing quote after
 jarvis_build46 present, spike NOT bundled) and README.
 No network, no windows, no real Win32/.NET calls.
 """
@@ -36,7 +45,7 @@ B47_SRC = (ROOT / "jarvis_build47.py").read_text(encoding="utf-8")
 def _cat_window_call():
     """The cat create_window call in _run_mini, with #-comments
     stripped — so a 'transparent=True' found here is the actual
-    argument, not the BUILD 47 comment documenting its removal
+    argument, not the BUILD 48 comment documenting its restore
     (that comment sits between the call's arguments)."""
     mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
     start = mini.index('cat = webview.create_window("Dextor"')
@@ -380,9 +389,10 @@ class TestRegisterBeforeShow(unittest.TestCase):
 
 
 class TestJarvisWiring(unittest.TestCase):
-    """(c) jarvis.py wires b47 in, AFTER the b46 handlers and
-    before webview.start(); transparent=True is GONE from the cat
-    create_window call; the b46 key logic is untouched."""
+    """(c) BUILD 48 revert wiring: jarvis.py imports b47 but
+    does NOT register its handler; transparent=True is RESTORED
+    on the cat create_window call (exact BUILD 46 config); the
+    b46 key logic is untouched."""
 
     def _mini(self):
         mini = JARVIS_SRC[JARVIS_SRC.index("def _run_mini"):]
@@ -392,29 +402,37 @@ class TestJarvisWiring(unittest.TestCase):
     def test_imports_b47(self):
         self.assertIn("import jarvis_build47 as b47", JARVIS_SRC)
 
-    def test_b47_registered_after_b46_and_before_webview_start(self):
+    def test_b47_not_registered_build48_revert(self):
+        # BUILD 48: candidate (a) failed on Faizan's PC
+        # (2026-12-11: hands vanishing, tail trail) — the b47
+        # WS_EX_COMPOSITED handler must NOT be registered. The
+        # b46 handlers stay, before webview.start().
         mini = self._mini()
-        self.assertIn("b47.register_before_show(cat, log=_b47_log)", mini)
+        self.assertNotIn("b47.register_before_show", JARVIS_SRC)
+        self.assertNotIn("_b47_log", JARVIS_SRC)
+        self.assertIn("b46.register_before_show(cat, log=_b46_log)",
+                      mini)
         self.assertLess(
             mini.index("b46.register_before_show(cat, log=_b46_log)"),
-            mini.index("b47.register_before_show(cat, log=_b47_log)"))
+            mini.index("\n    webview.start()"))
         self.assertLess(
             mini.index("b46.register_loaded(cat, log=_b46_log)"),
-            mini.index("b47.register_before_show(cat, log=_b47_log)"))
-        self.assertLess(
-            mini.index("b47.register_before_show(cat, log=_b47_log)"),
             mini.index("\n    webview.start()"))
 
-    def test_b47_log_area_is_build47(self):
+    def test_b47_log_area_removed_build48(self):
+        # BUILD 48: no BUILD47 log area remains (handler
+        # unregistered); the BUILD48 ready-gate area replaces it.
         mini = self._mini()
-        self.assertIn('log_error("BUILD47", line)', mini)
+        self.assertNotIn('log_error("BUILD47", line)', mini)
+        self.assertIn('log_error("BUILD48", line)', mini)
 
-    def test_transparent_removed_from_cat_window_call(self):
-        # Candidate (a): transparent=True is GONE from the cat
-        # create_window call. The BUILD 47 comments documenting
-        # its removal do not count (the helper strips them).
+    def test_transparent_restored_on_cat_window_call(self):
+        # BUILD 48 revert: transparent=True is BACK on the cat
+        # create_window call (exact BUILD 46 config). The
+        # BUILD 48 comments documenting the revert do not
+        # count (the helper strips them).
         call = _cat_window_call()
-        self.assertNotIn("transparent=True", call)
+        self.assertIn("transparent=True", call)
         # ...while the rest of the call is unchanged.
         self.assertIn("frameless=True", call)
         self.assertIn("on_top=True", call)
@@ -461,14 +479,15 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(d) BUILD 47 marker in the mini title + Settings list."""
+    """(d) BUILD 48 marker in the mini title + Settings list."""
 
-    def test_mini_title_build47(self):
+    def test_mini_title_build48(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
-    def test_settings_list_starts_build47(self):
+    def test_settings_list_starts_build48(self):
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
         for line in (b47.SETTINGS_BUILD47_LINE, b47.SETTINGS_BUILD46_LINE,
                      b47.SETTINGS_BUILD45_LINE, b47.SETTINGS_BUILD44_LINE,
@@ -476,6 +495,7 @@ class TestMarker(unittest.TestCase):
                      b47.SETTINGS_BUILD41_LINE, b47.SETTINGS_BUILD40_LINE,
                      b47.SETTINGS_BUILD39_LINE, b47.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
