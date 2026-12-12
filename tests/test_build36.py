@@ -166,13 +166,14 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertNotIn("background_color='#FFFFFF'", JARVIS_SRC)
 
     def test_dwm_thread_started_in_mini(self):
-        # BUILD 46/47: the b41 transparency thread is NOT started
+        # BUILD 46/48: the b41 transparency thread is NOT started
         # (it sets BackColor to Transparent, which would
         # overwrite the magenta key); the BUILD 36 DWM-only thread
         # (empty-region blur-behind) is NOT started either — BUILD
         # 46 tests TransparencyKey ALONE, one variable at a time,
-        # and BUILD 47 keeps it that way (it only adds the
-        # WS_EX_COMPOSITED flag, no DWM thread).
+        # and BUILD 48 keeps it that way (it reverts BUILD 47
+        # candidate (a) after Faizan's 2026-12-11 test failure —
+        # no WS_EX_COMPOSITED, no DWM thread).
         # (The b36 module stays in the repo and its import stays;
         # only the thread is skipped.)
         self.assertNotIn("b41.force_cat_window_transparency", JARVIS_SRC)
