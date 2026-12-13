@@ -808,19 +808,21 @@ class TestJarvisWiring(unittest.TestCase):
         self.assertIn("b46.log_pywebview_version(_b46_log)", JARVIS_SRC)
 
     def test_cat_window_shadow_false_and_black_background(self):
-        # BUILD 47 (candidate (a)): transparent=True is REMOVED
-        # from the cat create_window call — shadow=False and the
-        # black background stay. The check is scoped to the call
-        # with full-line comments stripped (the BUILD 47 comment
-        # documenting the removal sits between the arguments and
-        # must not count as the argument).
+        # BUILD 48 REVERTS BUILD 47 candidate (a) (Faizan tested
+        # it on his PC 2026-12-11: hands vanishing, tail trail):
+        # transparent=True is RESTORED on the cat create_window
+        # call — shadow=False and the black background stay. The
+        # check is scoped to the call with full-line comments
+        # stripped (the BUILD 48 comment documenting the revert
+        # sits between the arguments and must not count as the
+        # argument).
         mini = self._mini()
         start = mini.index('cat = webview.create_window("Dextor"')
         end = mini.index("js_api=api)", start) + len("js_api=api)")
         call = "\n".join(
             line for line in mini[start:end].splitlines()
             if not line.lstrip().startswith("#"))
-        self.assertNotIn("transparent=True", call)
+        self.assertIn("transparent=True", call)
         self.assertIn("shadow=False", mini)
         self.assertIn('background_color="#000000"', mini)
         self.assertNotIn('background_color="#FFFFFF"', mini)
@@ -855,11 +857,12 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(g) BUILD 47 marker in the mini title + Settings list."""
+    """(g) BUILD 48 marker in the mini title + Settings list."""
 
     def test_mini_title_build46(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
     def test_settings_list_starts_build46(self):
@@ -870,6 +873,7 @@ class TestMarker(unittest.TestCase):
                      b46.SETTINGS_BUILD41_LINE, b46.SETTINGS_BUILD40_LINE,
                      b46.SETTINGS_BUILD39_LINE, b46.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
