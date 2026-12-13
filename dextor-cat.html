@@ -39,11 +39,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
      invisible on his dark wallpaper. */
   #stage { width: 100%; height: 100%; color: #ffffff;
     font: 16px/1.4 sans-serif; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-  canvas { display: block; width: 100%; height: 100%;
-    filter: drop-shadow(0 0 10px rgba(0,229,255,.45)) drop-shadow(0 0 22px rgba(255,215,0,.25)); }
-  .mood-angry #stage canvas { filter: drop-shadow(0 0 10px rgba(255,60,60,.55)); }
-  .mood-sad #stage canvas { filter: drop-shadow(0 0 10px rgba(80,140,255,.4)); }
-  .sleeping #stage canvas { filter: drop-shadow(0 0 8px rgba(0,229,255,.25)); }
+  /* BUILD 48: NO glow around the character. The canvas used to
+     carry a CSS drop-shadow filter (cyan + gold aura, mood-
+     coloured variants) — Faizan asked on 2026-12-11 why the
+     character has a glowing effect around it; that filter WAS
+     the glow, and it also forced a full-canvas filter repaint
+     every frame. Removed: his image exactly as he made it, no
+     aura. (Mood still shows in the face/pose, not a halo.) */
+  canvas { display: block; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
@@ -52,6 +55,24 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function () {
   "use strict";
   var stage = document.getElementById("stage");
+
+  // BUILD 48 — IMMEDIATE LOAD: Python creates the cat window
+  // HIDDEN and shows it only when this page signals readiness
+  // (all part textures loaded + first frame rendered, see the
+  // preload gate below), so the character appears complete
+  // instantly — no pop-in. The signal is guarded: standalone
+  // (browser/Space preview, no pywebview) it is a no-op and
+  // the page simply runs. Python also has a 5s fallback timer,
+  // so the cat can never stay invisible if this never fires.
+  function signalCatReady() {
+    window.__dextorCatReady = true;
+    try {
+      if (window.pywebview && window.pywebview.api &&
+          window.pywebview.api.native_cat_ready) {
+        window.pywebview.api.native_cat_ready();
+      }
+    } catch (e) { /* api bridge broken — Python fallback shows us */ }
+  }
 
   // If the 3D engine file is missing, do not crash the page:
   // define the API Python calls as no-ops so the text box keeps
@@ -70,13 +91,22 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     window.guideTo = function () {};
     window.playIdle = function () {};
     window.setSpeaking = function () {};
+    // BUILD 48: show the window anyway so Faizan sees the
+    // reason text instead of a vanished cat.
+    signalCatReady();
     return;
   }
 
   // ---------------------------------------------------------- scene --
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    // BUILD 48: antialias OFF. MSAA blended the character's edge
+    // pixels into partial-alpha fringe that mixed with the
+    // magenta TransparencyKey form into a pinkish halo the key
+    // cannot remove (it removes only the exact key colour). The
+    // character is pixel art — hard edges are the intended
+    // look, exactly as Faizan made the image.
+    renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
   } catch (e) {
     stage.textContent = "This device can't show 3D here, Sir — the exe on your PC will still work.";
     window.setMood = function () {};
@@ -92,6 +122,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     window.playIdle = function () {};
     window.setSpeaking = function () {};
     window.isSleeping = function () { return true; };
+    // BUILD 48: show the window anyway so Faizan sees the
+    // reason text instead of a vanished cat.
+    signalCatReady();
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -194,9 +227,61 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   var CHAR_W = CHAR_H * (576 / 736);
   var charG = new THREE.Group();
   scene.add(charG);
+
+  // BUILD 48 — PRELOAD GATE (immediate load): every part
+  // texture (tail, legs, body, armL, armR, head, head-sleep)
+  // registers here as it starts loading; the animation loop
+  // does NOT start until ALL of them have settled (loaded or
+  // errored — an error must not block forever) AND one full
+  // frame has rendered. Only then does the page signal Python
+  // to show the (hidden) cat window, so the character appears
+  // complete instantly instead of popping in part by part
+  // (the shirt-loading delay reported since BUILD 42). A
+  // page-side 4s safety timer starts anyway if a texture
+  // never settles; Python's own 5s fallback is the last net.
+  var _partTexTotal = 0;
+  var _partTexSettled = 0;
+  var _catStarted = false;
+  function _startCat() {
+    if (_catStarted) return;
+    _catStarted = true;
+    try { renderer.render(scene, camera); } catch (e) { /* first frame best-effort */ }
+    animate();
+    signalCatReady();
+  }
+  function _maybeStartCat() {
+    if (_partTexTotal > 0 && _partTexSettled >= _partTexTotal) {
+      _startCat();
+    }
+  }
+  function _armCatGate() {
+    _maybeStartCat();
+    if (!_catStarted) {
+      setTimeout(_startCat, 4000);
+    }
+  }
+
   function partTexture(src) {
-    var t = new THREE.TextureLoader().load(src);
+    _partTexTotal++;
+    var done = false;
+    function settled() {
+      if (done) return;
+      done = true;
+      _partTexSettled++;
+      _maybeStartCat();
+    }
+    var t = new THREE.TextureLoader().load(
+      src, settled, undefined, settled);
     t.colorSpace = THREE.SRGBColorSpace;
+    // BUILD 48: NearestFilter both ways, no mipmaps. Linear
+    // filtering blended edge texels into partial-alpha fringe
+    // (the halo); mipmaps average alpha and erode thin parts
+    // (tail tip, fingers) under alphaTest. The character is
+    // pixel art (72x92 pixelised copy, nearest-neighbour
+    // upscale) — nearest sampling keeps his pixels exact.
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
     return t;
   }
   function makePart(src, px, py, z) {
@@ -204,7 +289,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     g.position.set(px, py, z);
     var plane = mesh(
       new THREE.PlaneGeometry(CHAR_W, CHAR_H),
-      new THREE.MeshBasicMaterial({ map: partTexture(src), transparent: true }),
+      // BUILD 48: alphaTest discards partial-alpha edge
+      // fragments outright — every pixel is either his image
+      // or exact magenta (keyed out), never a blended halo.
+      new THREE.MeshBasicMaterial({ map: partTexture(src),
+                                    transparent: true,
+                                    alphaTest: 0.5 }),
       -px, CHAR_H / 2 - py, 0);
     g.add(plane);
     charG.add(g);
@@ -274,7 +364,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function mouthPlane(kind) {
     var m = mesh(
       new THREE.PlaneGeometry(0.13, 0.065),
-      new THREE.MeshBasicMaterial({ map: mouthTexture(kind), transparent: true }),
+      // BUILD 48: alphaTest like the parts — the mouth sits on
+      // his face, its edges must not fringe either.
+      new THREE.MeshBasicMaterial({ map: mouthTexture(kind),
+                                    transparent: true,
+                                    alphaTest: 0.5 }),
       0, 0.12, 0.02);
     m.visible = false;
     headG.add(m);
@@ -1525,7 +1619,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   // previews: sleep, wake, coffee, talk, wave, happy, sit, idle
   // (awake, standing). No pose = asleep, as Faizan wants.
   resetPose();
-  animate();
+  // BUILD 48: do NOT start animate() immediately — arm the
+  // preload gate. The loop starts (and Python is signalled to
+  // show the hidden cat window) only after every part texture
+  // has loaded and one full frame has rendered, so he appears
+  // complete instantly. Page-side 4s + Python-side 5s safety
+  // timers guarantee he can never stay invisible.
+  _armCatGate();
   var pose = new URLSearchParams(location.search).get("pose");
   if (pose === "sleep") {
     setSleep(true);

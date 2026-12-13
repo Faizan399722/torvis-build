@@ -215,16 +215,33 @@ except Exception:  # noqa: BLE001 — pure-logic module, always present in the z
 # returned NO-GO on the Windows runner 2026-12-10 (run
 # 48504289074 — WinRT Compositor not activatable: winrt missing,
 # RoActivateInstance 0x80070005), so Option B does NOT proceed.
-# BUILD 47 falls back to candidate (a) per BUILD47-PLAN.md §3/§6:
-# transparent=True REMOVED from the cat window (see _run_mini)
-# + WS_EX_COMPOSITED set in the before_show handler (see
-# jarvis_build47.py). The b46 TransparencyKey stays exactly as
-# BUILD 46 set it. Hypothesis test, ~10-15% estimated chance —
-# NOT a proven fix.
+# BUILD 47 fell back to candidate (a) per BUILD47-PLAN.md §3/§6:
+# transparent=True REMOVED from the cat window + WS_EX_COMPOSITED
+# set in the before_show handler (jarvis_build47.py).
+# BUILD 48 REVERTS candidate (a): Faizan tested BUILD 47 on his
+# PC on 2026-12-11 and it FAILED WORSE — character still not
+# loading properly, now the HANDS vanish too, a glowing effect
+# around the character, the tail leaves an outline trail when
+# it moves. So the b47 handler is NO LONGER REGISTERED (the
+# module stays in the repo and stays bundled, unwired) and
+# transparent=True is RESTORED — the exact BUILD 46 window
+# config. See jarvis_build48.py.
 try:
     import jarvis_build47 as b47
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b47 = None
+
+# BUILD 48 — revert candidate (a) + glow removal + immediate
+# load. The cat window is created hidden; the page preloads
+# all 7 part textures, renders one full frame, then signals
+# readiness (JsApi.native_cat_ready) and only then is the
+# window shown — character complete instantly, no pop-in. A
+# 5-second fallback timer in the gate shows it regardless, so
+# the cat can never stay invisible. See jarvis_build48.py.
+try:
+    import jarvis_build48 as b48
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b48 = None
 
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
@@ -1319,6 +1336,24 @@ class JsApi:
             win.hide()
         except Exception as e:  # noqa: BLE001 — best effort
             log_error("close_settings_window", e)
+            return False
+        return True
+
+    def native_cat_ready(self):
+        """BUILD 48: the cat page signals that every part texture
+        has loaded and one full frame has rendered — show the
+        (hidden) cat window now, character complete instantly.
+        Delegates to the b48 ready gate attached in _run_mini;
+        the gate shows exactly once and never raises. Without a
+        gate (full-HUD mode, old page) this is a harmless no-op.
+        Returns True when the signal was accepted."""
+        gate = getattr(self, "_b48_gate", None)
+        if gate is None:
+            return False
+        try:
+            gate.signal_ready()
+        except Exception as e:  # noqa: BLE001 — never break the page
+            log_error("BUILD48", "native_cat_ready FAILED: %r" % (e,))
             return False
         return True
 
@@ -4013,21 +4048,28 @@ def _run_mini(app):
     api = JsApi(app)
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
                                 frameless=True, on_top=True,
-                                # BUILD 47 (candidate (a) — the spike
-                                # NO-GO fallback, BUILD47-PLAN.md §3/§6):
-                                # transparent=True is REMOVED for the
-                                # cat window. The b46 handler still
-                                # sets DefaultBackgroundColor =
-                                # Transparent directly on
-                                # native.webview, so the end state is
-                                # the same (magenta key, transparent
-                                # WebView2 background) — but reached
-                                # without SupportsTransparentBackColor
-                                # and without pywebview's Show()/Hide()
-                                # hack (which only runs for transparent
-                                # windows). Hypothesis test, ~10-15%
-                                # estimated chance of fixing the
-                                # flicker — NOT a proven fix.
+                                # BUILD 48 REVERTS BUILD 47 candidate
+                                # (a): Faizan tested BUILD 47 on his
+                                # PC on 2026-12-11 and it FAILED
+                                # WORSE — hands vanishing, tail
+                                # outline trail, glow, slow loading.
+                                # transparent=True is RESTORED and
+                                # the b47 WS_EX_COMPOSITED handler
+                                # is no longer registered — the
+                                # exact BUILD 46 window config (the
+                                # known-best state: white background
+                                # gone via the b46 TransparencyKey,
+                                # chat + Settings back).
+                                transparent=True,
+                                # BUILD 48 IMMEDIATE LOAD: created
+                                # hidden; shown by the b48 ready
+                                # gate only after the page preloads
+                                # all part textures and renders one
+                                # full frame (5s fallback shows it
+                                # regardless — never invisible).
+                                # Without b48 (module missing) the
+                                # window opens visible, as before.
+                                hidden=(b48 is not None),
                                 # BUILD 45 (hygiene, not the fix):
                                 # shadow=False removes a variable — a
                                 # window shadow has forced an opaque
@@ -4394,18 +4436,24 @@ def _run_mini(app):
     # importlib.metadata (6.2.1 has no __version__ — that is why
     # BUILD 43 logged "unknown"). Registered here, after the cat
     # window is created and BEFORE webview.start().
-    # BUILD 47 (candidate (a)) — the spike NO-GO fallback
-    # (BUILD47-PLAN.md §3/§6): transparent=True is REMOVED from
-    # the cat create_window call above, and WS_EX_COMPOSITED is
-    # OR'd into the cat window's exstyle in the before_show
-    # handler (jarvis_build47.py, registered after the b46
-    # handlers below, before webview.start()). The b46
-    # TransparencyKey handlers are UNCHANGED — the key stays
-    # exactly as BUILD 46 set it, and the b47 handler touches NO
-    # colour property. Hypothesis test, ~10-15% estimated chance
-    # of fixing the flicker — NOT a proven fix; the log lines
-    # (area BUILD47) prove only that the flag was set, and
-    # Faizan's video proves whether the flicker changed.
+    # BUILD 48 REVERTS BUILD 47 candidate (a): Faizan tested
+    # BUILD 47 on his PC on 2026-12-11 and it FAILED WORSE —
+    # character still not loading properly, now the HANDS
+    # vanish too, a glowing effect around the character, the
+    # tail leaves an outline trail when it moves. The b47
+    # WS_EX_COMPOSITED handler is therefore NO LONGER
+    # REGISTERED (double-buffered painting fights the WebView2
+    # DirectComposition child — vacated regions are not
+    # repainted promptly) and transparent=True is restored on
+    # the cat create_window call above — the exact BUILD 46
+    # window config. jarvis_build47.py stays bundled, unwired.
+    # The b46 TransparencyKey handlers are UNCHANGED. BUILD 48
+    # also removes the glow (CSS drop-shadow aura deleted from
+    # the cat page + antialias off + alphaTest + NearestFilter)
+    # and loads immediately (cat window hidden until the page
+    # signals all textures loaded + first frame rendered; b48
+    # ready gate below, 5s fallback). Flicker elimination is
+    # NOT claimed — only Faizan's video proves what changed.
     def _b46_log(line):
         try:
             log_error("BUILD46", line)
@@ -4424,22 +4472,31 @@ def _run_mini(app):
             b46.register_loaded(cat, log=_b46_log)
         except Exception:  # noqa: BLE001 — transparency is best-effort
             pass
-    # BUILD 47 (candidate (a)) — registered AFTER the b46
-    # handlers above, before webview.start(). The b47 before_show
-    # handler ORs WS_EX_COMPOSITED into the cat window's exstyle
-    # (UI thread, before first Show) and logs the exstyle
-    # before/after to jarvis.log (area BUILD47). It touches NO
-    # colour property — the b46 key is untouched.
-    def _b47_log(line):
+    # BUILD 48 — ready gate for immediate load, registered
+    # after the b46 handlers above, before webview.start().
+    # The cat window was created hidden; the gate shows it
+    # when the page signals readiness (JsApi.native_cat_ready,
+    # after all part textures loaded + first frame rendered)
+    # or after the 5s fallback, whichever comes first —
+    # exactly once, logged to jarvis.log (area BUILD48). If
+    # the gate cannot be armed, the window is shown directly:
+    # the cat must NEVER stay invisible.
+    def _b48_log(line):
         try:
-            log_error("BUILD47", line)
+            log_error("BUILD48", line)
         except Exception:  # noqa: BLE001 — logging never crashes
             pass
-    if b47 is not None:
+    if b48 is not None:
         try:
-            b47.register_before_show(cat, log=_b47_log)
-        except Exception:  # noqa: BLE001 — composited flag is best-effort
-            pass
+            api._b48_gate = b48.register_ready_gate(cat,
+                                                    log=_b48_log)
+        except Exception:  # noqa: BLE001 — gate is best-effort
+            api._b48_gate = None
+        if api._b48_gate is None:
+            try:
+                cat.show()
+            except Exception:  # noqa: BLE001 — best effort
+                pass
     webview.start()
     app.shutdown()
 

@@ -946,3 +946,64 @@ B's interop path (e.g. a small prebuilt C# helper DLL) or
 Option C (Form.Region), with Faizan's approval. The mini title
 now says BUILD 47 and the Settings list tops at BUILD 47.
 Tests 1265 + new (see tests/test_build47.py).
+
+## BUILD 48 — revert candidate (a) + glow removed + immediate load
+
+Faizan tested BUILD 47 (candidate (a)) on his PC on
+2026-12-11 and it FAILED WORSE: the character still does not
+load properly, now the HANDS vanish too, there is a glowing
+effect around the character, the tail leaves an outline trail
+behind it when it moves, and the character must load
+immediately. Candidate (a) is therefore REVERTED, and all
+four reported problems are fixed together:
+
+1. WINDOW CONFIG REVERT (jarvis.py): the b47 before_show
+   registration is REMOVED — WS_EX_COMPOSITED double-buffered
+   painting fights the WebView2 DirectComposition child, so
+   vacated regions are not repainted promptly (the tail
+   outline trail, the vanishing hands) — and transparent=True
+   is RESTORED on the cat window: the exact BUILD 46 window
+   config, the known-best state (white background gone via
+   the b46 TransparencyKey, chat + Settings back). The b46
+   before_show + loaded handlers are untouched;
+   jarvis_build47.py stays in the repo and stays bundled,
+   simply no longer wired.
+2. GLOW REMOVED (dextor-cat.src.html, rebuilt into
+   dextor-cat.html): the canvas carried a CSS drop-shadow
+   filter (cyan + gold aura, mood-coloured variants) — that
+   WAS the glowing effect Faizan asked about, and it forced a
+   full-canvas filter repaint every frame. Deleted. Plus the
+   edge fringe: antialias:false, alphaTest:0.5 on the part
+   (and mouth) materials, NearestFilter on the part textures
+   with mipmaps off — no partial-alpha edge pixel can blend
+   with the magenta form into a pinkish halo the colour key
+   cannot remove (the key removes only exact #FF00FF). Hard
+   pixel edges are the intended look: the character is
+   Faizan's pixel-art image, used exactly as he made it. No
+   animation, pivot, camera, size or character-image change.
+3. IMMEDIATE LOAD (jarvis_build48.py + the cat page): the cat
+   window is created hidden; the page preloads ALL 7 part
+   textures (tail, legs, body, armL, armR, head, head-sleep),
+   renders one full frame, starts the animation loop, then
+   signals Python (JsApi.native_cat_ready) and only then is
+   the window shown — the character appears complete
+   instantly, no pop-in (the shirt-loading delay reported
+   since BUILD 42). A 5-second fallback timer in the b48
+   ready gate shows the window regardless, so the cat can
+   NEVER stay invisible if the signal fails; the gate shows
+   exactly once and logs to jarvis.log (area BUILD48).
+
+Honest note: BUILD 48 does NOT claim the flicker is
+eliminated. The flicker's root is the TransparencyKey +
+DirectComposition combination (BUILD47-PLAN.md §1); removing
+WS_EX_COMPOSITED returns to the BUILD 46 flicker level at
+worst, and the hard edges + deleted CSS filter may reduce
+its visibility — but only Faizan's video on his PC proves
+what changed. No BackColor=Transparent setters (BUILD 44
+exhausted), no DWM glass (BUILD 45 exhausted), no key-colour
+switch, no animation throttling. If parts still vanish, the
+next step is NOT another colour/property variant — it is
+Option B's interop path (e.g. a small prebuilt C# helper
+DLL) or Option C (Form.Region), with Faizan's approval. The
+mini title now says BUILD 48 and the Settings list tops at
+BUILD 48. Tests 1299 + new (see tests/test_build48.py).
