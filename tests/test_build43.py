@@ -425,17 +425,18 @@ class TestJarvisWiring(unittest.TestCase):
 
 
 class TestMarker(unittest.TestCase):
-    """(f) BUILD 47 marker in the mini title + Settings list.
+    """(f) BUILD 48 marker in the mini title + Settings list.
 
-    BUILD 47 supersedes the marker: the mini title now reads
-    BUILD 47 and the Settings list tops at BUILD 47 (the BUILD 46
+    BUILD 48 supersedes the marker: the mini title now reads
+    BUILD 48 and the Settings list tops at BUILD 48 (the BUILD 47
     line lives on in the list). The b43 module constants are
-    unchanged — only the live UI marker moved to 47.
+    unchanged — only the live UI marker moved to 48.
     """
 
     def test_mini_title_build43(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 47</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
     def test_settings_list_starts_build43(self):
@@ -449,6 +450,7 @@ class TestMarker(unittest.TestCase):
                      b43.SETTINGS_BUILD41_LINE, b43.SETTINGS_BUILD40_LINE,
                      b43.SETTINGS_BUILD39_LINE, b43.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
         self.assertLess(hud.index("BUILD 45"), hud.index("BUILD 44"))
