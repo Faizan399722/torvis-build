@@ -700,17 +700,20 @@ class TestMagentaSafety(unittest.TestCase):
             self.assertGreater(vis.sum(), 0, f"{name} has no pixels")
 
     def test_no_magenta_in_page_source(self):
-        # BUILD 49: the ONLY magenta in the page is the opaque
-        # key-colour clear (0xff00ff) — the character/props must
-        # still carry no magenta, or the key would punch holes.
+        # BUILD 50 regression guard: NO magenta in the page at
+        # all. BUILD 49's opaque magenta clear (0xff00ff) showed
+        # a solid magenta box on Faizan's PC (2026-12-15) —
+        # canvas pixels are not TransparencyKey-keyed.
         src = (ROOT / "dextor-cat.src.html").read_text(encoding="utf-8")
         self.assertNotIn("#FF00FF", src)
         self.assertNotIn("#ff00ff", src)
-        self.assertEqual(src.count("0xff00ff"), 1)
-        self.assertIn("setClearColor(KEY_MODE ? 0xff00ff", src)
+        self.assertEqual(src.count("0xff00ff"), 0)
+        self.assertNotIn("KEY_MODE", src)
+        self.assertIn("renderer.setClearColor(0x000000, 0);", src)
         built = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
         self.assertNotIn("#FF00FF", built)
-        self.assertEqual(built.count("0xff00ff"), 1)
+        self.assertEqual(built.count("0xff00ff"), 0)
+        self.assertNotIn("KEY_MODE", built)
 
     def test_black_is_not_the_key(self):
         # The character IS black in places (sunglasses, shirt,
@@ -864,7 +867,7 @@ class TestMarker(unittest.TestCase):
 
     def test_mini_title_build46(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 50</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
@@ -876,6 +879,7 @@ class TestMarker(unittest.TestCase):
                      b46.SETTINGS_BUILD41_LINE, b46.SETTINGS_BUILD40_LINE,
                      b46.SETTINGS_BUILD39_LINE, b46.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 50"), hud.index("BUILD 49"))
         self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
