@@ -96,20 +96,19 @@
     // cannot remove (it removes only the exact key colour). The
     // character is pixel art — hard edges are the intended
     // look, exactly as Faizan made the image.
-    // BUILD 49 — OPAQUE KEY-COLOUR CLEAR in the exe: the cat
-    // page loads as file:// inside DEXTOR.exe, where the form's
-    // TransparencyKey removes the exact magenta key colour. Clearing
-    // with transparent black left vacated pixels to the
-    // compositor; clearing every frame with OPAQUE exact
-    // magenta explicitly repaints every non-character pixel
-    // with the key colour, so nothing can linger behind a
-    // moving tail/arm. In a browser preview (http/https) the
-    // clear stays transparent so the page previews normally;
-    // ?key=1 forces key mode for testing.
-    var KEY_MODE = location.protocol === "file:" ||
-      /[?&]key=1/.test(location.search);
+    // BUILD 50 — TRANSPARENT CLEAR, ALWAYS (BUILD 49 regression
+    // revert). BUILD 49 cleared every frame in the exe with
+    // OPAQUE magenta, assuming the form's TransparencyKey would
+    // remove those canvas pixels. On Faizan's PC it does NOT
+    // (screenshot 2026-12-15: a solid magenta box around the
+    // character) — WebView2 canvas pixels are not
+    // TransparencyKey-keyed. Transparency in BUILD 46-48 worked
+    // because canvas alpha 0 let the form's magenta show
+    // through and THAT was keyed. So: alpha:true and a
+    // transparent clear, exactly as BUILD 48. NEVER reintroduce
+    // an opaque key-colour clear.
     renderer = new THREE.WebGLRenderer({ antialias: false,
-                                         alpha: !KEY_MODE });
+                                         alpha: true });
   } catch (e) {
     stage.textContent = "This device can't show 3D here, Sir — the exe on your PC will still work.";
     window.setMood = function () {};
@@ -132,8 +131,7 @@
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
-  renderer.setClearColor(KEY_MODE ? 0xff00ff : 0x000000,
-                         KEY_MODE ? 1 : 0);
+  renderer.setClearColor(0x000000, 0);
   stage.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
