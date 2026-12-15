@@ -626,18 +626,18 @@ class TestBuild30ImageCharacter(unittest.TestCase):
             opaque = a[:, :, 3] > 0
             black = opaque & (a[:, :, 0] < 60) & (a[:, :, 1] < 60) & (a[:, :, 2] < 60)
             white = opaque & (a[:, :, 0] > 200) & (a[:, :, 1] > 200) & (a[:, :, 2] > 200)
-            # Black sleeve in the upper arm region (y 385-490).
-            self.assertTrue(black[385:490, :].any(), part + " has no black sleeve")
-            # White hand in the lower arm region (y 490-590).
-            self.assertTrue(white[490:590, :].any(), part + " has no white hand")
-            # The sleeve reaches up to the shoulder (y ~385-400).
-            self.assertTrue(black[385:410, :].any(), part + " sleeve does not reach the shoulder")
+            # BUILD 49: black sleeve disc centred on the shoulder
+            # pivot (y 453-513), white forearm/hand below it.
+            self.assertTrue(black[453:514, :].any(), part + " has no black sleeve")
+            self.assertTrue(white[514:590, :].any(), part + " has no white hand")
+            self.assertFalse(black[385:453, :].any(),
+                             part + " black above the sleeve disc")
         self.assertIn("CHAR_H * (576 / 736)", HTML)
         # BUILD 48: the part material gained alphaTest: 0.5
         # (glow/fringe removal — partial-alpha edge pixels are
         # discarded instead of blending into a halo). The map +
         # transparent character material itself is unchanged.
-        self.assertIn("MeshBasicMaterial({ map: partTexture(src),",
+        self.assertIn("MeshBasicMaterial({ map: tex,",
                       HTML)
         self.assertIn("transparent: true,", HTML)
         self.assertIn("alphaTest: 0.5 })", HTML)
