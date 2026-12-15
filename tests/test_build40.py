@@ -28,7 +28,7 @@ class TestMiniTitleShowsBuild40(unittest.TestCase):
     # tag itself must say 48).
     def test_title_has_build40_tag(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
         self.assertIn(b40.MINI_TITLE_CLASS, mini)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
@@ -56,6 +56,7 @@ class TestSettingsListShowsLatestBuilds(unittest.TestCase):
         self.assertIn(b40.SETTINGS_BUILD40_LINE, hud)
         self.assertIn(b40.SETTINGS_BUILD39_LINE, hud)
         self.assertIn(b40.SETTINGS_BUILD38_LINE, hud)
+        self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
