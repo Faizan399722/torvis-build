@@ -279,13 +279,18 @@ class TestTailTrailRootCause(unittest.TestCase):
         removed = (old[:, :, 3] >= 128) & ~kept
         self.assertEqual(int(removed.sum()), 2956)
 
-    def test_opaque_magenta_key_clear_in_exe(self):
+    def test_opaque_magenta_key_clear_reverted_build50(self):
+        # BUILD 50 regression guard: the opaque magenta clear
+        # above caused a solid magenta box on Faizan's PC
+        # (screenshot 2026-12-15) and was reverted. It must
+        # never come back.
         for src in (CAT_SRC, CAT_HTML):
-            self.assertIn("KEY_MODE", src)
-            self.assertIn('location.protocol === "file:"', src)
-            self.assertIn("alpha: !KEY_MODE", src)
-            self.assertIn("setClearColor(KEY_MODE ? 0xff00ff", src)
-            self.assertEqual(src.count("0xff00ff"), 1)
+            self.assertNotIn("KEY_MODE", src)
+            self.assertNotIn("alpha: !KEY_MODE", src)
+            self.assertNotIn("0xff00ff", src)
+            self.assertIn("alpha: true", src)
+            self.assertIn("renderer.setClearColor(0x000000, 0);",
+                          src)
         # Exhausted approaches not retried.
         self.assertNotIn("WS_EX_COMPOSITED", CAT_SRC)
 
@@ -320,8 +325,9 @@ class TestOutlineAndSize(unittest.TestCase):
 class TestMarkerListsReadme(unittest.TestCase):
     def test_marker(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 50</span>', mini)
         hud = (ROOT / "jarvis-hud.html").read_text(encoding="utf-8")
+        self.assertLess(hud.index("BUILD 50"), hud.index("BUILD 49"))
         self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertIn("BUILD 49", b49.BUILD49_MARKER)
