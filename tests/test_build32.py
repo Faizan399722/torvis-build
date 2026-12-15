@@ -174,8 +174,11 @@ class TestCatWindowTransparent(unittest.TestCase):
     def test_cat_page_is_transparent(self):
         cat_html = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
         self.assertIn("background: transparent", cat_html)
-        self.assertIn("alpha: true", cat_html)
-        self.assertIn("setClearColor(0x000000, 0)", cat_html)
+        # BUILD 49: opaque exact-magenta key clear in the exe
+        # (file://), transparent clear in browser preview.
+        self.assertIn("alpha: !KEY_MODE", cat_html)
+        self.assertIn("setClearColor(KEY_MODE ? 0xff00ff : 0x000000,",
+                      cat_html)
 
 
 if __name__ == "__main__":
