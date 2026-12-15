@@ -168,7 +168,9 @@ class TestCatPageAnimations(unittest.TestCase):
         # No background behind the character: the page stays
         # transparent and the renderer clears with alpha 0.
         self.assertIn("background: transparent", CAT_SRC)
-        self.assertIn("renderer.setClearColor(0x000000, 0)", CAT_SRC)
+        # BUILD 49 key-colour clear (exe) / transparent (preview).
+        self.assertIn("renderer.setClearColor(KEY_MODE ? 0xff00ff : 0x000000,",
+                      CAT_SRC)
 
 
 class TestTeleportWiring(unittest.TestCase):
