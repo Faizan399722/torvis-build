@@ -253,6 +253,16 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b49 = None
 
+# BUILD 50 — magenta box revert: BUILD 49's opaque magenta
+# canvas clear is NOT TransparencyKey-keyed in WebView2 and
+# showed a solid magenta box on Faizan's PC (2026-12-15).
+# Cat page back to BUILD 48 transparent clear. See
+# jarvis_build50.py.
+try:
+    import jarvis_build50 as b50
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b50 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or

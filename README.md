@@ -1045,11 +1045,10 @@ box), size unchanged. All fixed together:
    the tail/arm, so the border line literally stayed behind.
    The body part is now only its one main shirt component
    (2,956 stray opaque px removed, main 62,532 px untouched).
-   Secondary hardening: in the exe (file://) the cat page
-   clears every frame with OPAQUE exact magenta #FF00FF (the
-   TransparencyKey colour) instead of transparent black, so
-   vacated pixels are explicitly repainted with the key
-   colour; browser previews stay transparent. No exhausted
+   Secondary hardening tried: opaque exact-magenta clear in
+   the exe — it caused a solid magenta box on Faizan's PC
+   (canvas pixels are not TransparencyKey-keyed) and was
+   REVERTED in BUILD 50 (below). No exhausted
    approach retried (no BackColor setters, no DWM glass, no
    WS_EX_COMPOSITED, no key-colour switch). Trail elimination
    is NOT claimed — only Faizan's video on his PC proves it;
@@ -1068,4 +1067,37 @@ The mini title now says BUILD 49 and the Settings list tops
 at BUILD 49. Tests: 1361 total (1340 before + 21 BUILD 49 tests);
 older marker/arm/body assertions updated to the BUILD 49
 invariants they supersede. NOT pushed/uploaded — Faizan must
+approve the upload separately (HARD RULE).
+
+## BUILD 50 — magenta box revert (transparent clear restored)
+
+Faizan tested BUILD 49 on his PC (2026-12-15) and sent a
+screenshot: a solid magenta rectangle around the character.
+Cause: BUILD 49 changed the cat page clear in the exe
+(file:// KEY_MODE) to alpha:false + opaque magenta clear,
+assuming the WinForms TransparencyKey would remove canvas
+magenta pixels. It does NOT — WebView2 canvas pixels are not
+TransparencyKey-keyed. Transparency in BUILD 46-48 worked
+because canvas alpha 0 let the form's magenta show through
+and THAT was keyed. Opaque magenta canvas = visible magenta
+box.
+
+BUILD 50 reverts dextor-cat.src.html to the BUILD 48 clear
+exactly: WebGLRenderer alpha:true always,
+renderer.setClearColor(0x000000, 0), KEY_MODE removed
+entirely, with an honest comment so the opaque key-colour
+clear is never reintroduced. Everything else from BUILD 49
+stays: brain settings/move commands, black sleeve hands
+blend, stray border pixels removed from the body part (the
+tail-trail root-cause fix; part PNGs untouched), black
+silhouette outline 6 texels, antialias off / alphaTest /
+NearestFilter / preload gate, size unchanged.
+
+The mini title now says BUILD 50 and the Settings list tops
+at BUILD 50 (the BUILD 49 entry's opaque-clear claim is
+corrected there and above). Tests: see tests/test_build50.py;
+the old opaque-clear assertions became regression guards
+asserting the transparent clear and that KEY_MODE / opaque
+magenta clear are ABSENT. Final transparency proof is
+Faizan's PC screenshot. NOT pushed/uploaded — Faizan must
 approve the upload separately (HARD RULE).
