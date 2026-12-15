@@ -361,13 +361,14 @@ class TestBuild41MarkerSettings(unittest.TestCase):
     def test_mini_title_says_build41(self):
         # BUILD 48 supersedes the BUILD 47 marker: the mini title
         # now reads BUILD 48.
-        self.assertIn('<span class="build-tag">BUILD 49</span>', MINI)
+        self.assertIn('<span class="build-tag">BUILD 50</span>', MINI)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', MINI)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', MINI)
 
     def test_settings_list_tops_at_build41(self):
         # BUILD 48 tops the list now; 47/46 still sit above 45/44/43/42/41/40/39/38.
         self.assertIn("BUILD 48", HUD)
+        self.assertLess(HUD.index("BUILD 50"), HUD.index("BUILD 49"))
         self.assertLess(HUD.index("BUILD 49"), HUD.index("BUILD 48"))
         self.assertLess(HUD.index("BUILD 48"), HUD.index("BUILD 47"))
         self.assertIn("BUILD 47", HUD)
