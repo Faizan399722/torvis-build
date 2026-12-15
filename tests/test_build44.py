@@ -451,7 +451,7 @@ class TestMarker(unittest.TestCase):
 
     def test_mini_title_build44(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
@@ -465,6 +465,7 @@ class TestMarker(unittest.TestCase):
                      b44.SETTINGS_BUILD40_LINE, b44.SETTINGS_BUILD39_LINE,
                      b44.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
