@@ -471,7 +471,7 @@ class TestMarker(unittest.TestCase):
     def test_mini_title_build48(self):
         mini = (ROOT / "dextor-mini.html").read_text(
             encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 48</span>',
+        self.assertIn('<span class="build-tag">BUILD 49</span>',
                       mini)
         self.assertNotIn(
             '<span class="build-tag">BUILD 47</span>', mini)
