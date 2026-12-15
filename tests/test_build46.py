@@ -700,14 +700,17 @@ class TestMagentaSafety(unittest.TestCase):
             self.assertGreater(vis.sum(), 0, f"{name} has no pixels")
 
     def test_no_magenta_in_page_source(self):
+        # BUILD 49: the ONLY magenta in the page is the opaque
+        # key-colour clear (0xff00ff) — the character/props must
+        # still carry no magenta, or the key would punch holes.
         src = (ROOT / "dextor-cat.src.html").read_text(encoding="utf-8")
         self.assertNotIn("#FF00FF", src)
-        self.assertNotIn("0xFF00FF", src)
         self.assertNotIn("#ff00ff", src)
-        # ...and the built page carries no magenta either.
+        self.assertEqual(src.count("0xff00ff"), 1)
+        self.assertIn("setClearColor(KEY_MODE ? 0xff00ff", src)
         built = (ROOT / "dextor-cat.html").read_text(encoding="utf-8")
         self.assertNotIn("#FF00FF", built)
-        self.assertNotIn("0xFF00FF", built)
+        self.assertEqual(built.count("0xff00ff"), 1)
 
     def test_black_is_not_the_key(self):
         # The character IS black in places (sunglasses, shirt,
@@ -861,7 +864,7 @@ class TestMarker(unittest.TestCase):
 
     def test_mini_title_build46(self):
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
@@ -873,6 +876,7 @@ class TestMarker(unittest.TestCase):
                      b46.SETTINGS_BUILD41_LINE, b46.SETTINGS_BUILD40_LINE,
                      b46.SETTINGS_BUILD39_LINE, b46.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
