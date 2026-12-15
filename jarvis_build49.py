@@ -27,11 +27,10 @@ Faizan tested BUILD 48 on his PC (2026-12-15) and reported:
    moves, its border copy in the body stays behind — exactly
    what Faizan saw. BUILD 49 cleans the body part to its one
    main shirt component (strays removed; the new black
-   outline replaces the lost border). Secondary hardening:
-   in the exe (file://) the cat page clears every frame with
-   OPAQUE exact magenta #FF00FF (the TransparencyKey colour)
-   instead of transparent black, so vacated pixels are
-   explicitly repainted with the key colour every frame.
+   outline replaces the lost border). Secondary hardening
+   tried: opaque exact-magenta clear in the exe — it caused
+   a solid magenta box on Faizan's PC (canvas pixels are not
+   TransparencyKey-keyed) and was REVERTED in BUILD 50.
    Trail elimination on his PC is NOT claimed until his
    video proves it.
 4. Black outline around the character hugging the silhouette
@@ -59,7 +58,9 @@ BUILD49_MARKER = ("BUILD 49 — DEXTOR DOES IT (settings kholo / "
                   "BORDER TRAIL ROOT CAUSE (stray tail/arm border "
                   "pixels removed from the body part — they stayed "
                   "behind when the tail moved) + opaque magenta "
-                  "key-colour clear in the exe + BLACK OUTLINE "
+                  "key-colour clear in the exe (caused the "
+                  "magenta box, reverted in BUILD 50) + BLACK "
+                  "OUTLINE "
                   "hugging the silhouette (not a box), size "
                   "unchanged — trail elimination NOT claimed, "
                   "only Faizan's video proves it")
