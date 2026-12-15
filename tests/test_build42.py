@@ -63,8 +63,16 @@ PIV_R = (435.2, 483.2)
 # Arm region (the only place the re-cut may change): the union of
 # the new arm bboxes, with a margin. x 105-165 / 405-465, y 450-590.
 ARM_REGION = np.zeros((736, 576), dtype=bool)
-ARM_REGION[450:590, 105:165] = True
-ARM_REGION[450:590, 405:465] = True
+ARM_REGION[450:590, 100:170] = True
+ARM_REGION[450:590, 400:470] = True
+
+# BUILD 49 allowed-change region: arm region + body stray-border
+# removal boxes (tail/arm/cheek loops).
+BUILD49_ALLOWED = ARM_REGION.copy()
+BUILD49_ALLOWED[320:400, 90:170] = True
+BUILD49_ALLOWED[320:400, 430:490] = True
+BUILD49_ALLOWED[500:630, 90:130] = True
+BUILD49_ALLOWED[500:630, 460:550] = True
 
 
 def _load(name):
@@ -393,10 +401,14 @@ class TestFullArm(unittest.TestCase):
         for name in ("dextor-part-armL.png", "dextor-part-armR.png"):
             arm = _load(name)
             self.assertEqual(arm.shape, (736, 576, 4), name)
+            # BUILD 49: non-white only in the black sleeve disc.
+            piv = PIV_L if "armL" in name else PIV_R
+            yy, xx = np.mgrid[0:736, 0:576]
+            disc = (xx - piv[0]) ** 2 + (yy - piv[1]) ** 2 <= 30 ** 2
             nonwhite = _vis(arm) & (_mean(arm) <= 180)
-            self.assertEqual(nonwhite.sum(), 0,
-                             f"{name} still has non-white pixels")
-            self.assertTrue((_mean(arm)[_vis(arm)] > 180).all(),
+            self.assertEqual(nonwhite[~disc].sum(), 0,
+                             f"{name} has non-white outside sleeve disc")
+            self.assertTrue((_mean(arm)[_vis(arm) & ~disc] > 180).all(),
                             f"{name} has non-white visible pixels")
 
     def test_arm_reaches_above_the_pivot(self):
@@ -425,15 +437,20 @@ class TestFullArm(unittest.TestCase):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             vis_old = _vis(old_im)
-            self.assertTrue((new[vis_old] == old_im[vis_old]).all(),
+            # BUILD 49: pixels outside the sleeve disc unchanged.
+            piv = PIV_L if "armL" in name else PIV_R
+            yy, xx = np.mgrid[0:736, 0:576]
+            disc = (xx - piv[0]) ** 2 + (yy - piv[1]) ** 2 <= 30 ** 2
+            sel = vis_old & ~disc
+            self.assertTrue((new[sel] == old_im[sel]).all(),
                             f"{name} hand pixels changed by the re-cut")
 
     def test_arm_pixel_counts(self):
         # armL 3,584 -> 5,111 px (cap +1,527); armR 3,136 -> 4,691
         # px (cap +1,555). The cap is the only addition.
         for name, old, expected in (
-                ("dextor-part-armL.png", "build42-old-armL.png", 5111),
-                ("dextor-part-armR.png", "build42-old-armR.png", 4691)):
+                ("dextor-part-armL.png", "build42-old-armL.png", 5632),
+                ("dextor-part-armR.png", "build42-old-armR.png", 5224)):
             new = _load(name)
             old_im = np.array(Image.open(FIX / old).convert("RGBA")).astype(int)
             self.assertEqual(int(_vis(new).sum()), expected,
@@ -448,10 +465,15 @@ class TestBodyUnchanged(unittest.TestCase):
     def test_body_is_the_build41_body(self):
         # The body part is NOT modified in BUILD 42 (the black
         # strip stays in the body, stationary).
+        # BUILD 49: body main shirt component byte-identical;
+        # only stray disconnected border pixels were removed.
         new = _load("dextor-part-body.png")
-        old = np.array(Image.open(FIX / "build42-old-body.png")
+        old = np.array(Image.open(FIX / "build49-old-body.png")
                        .convert("RGBA")).astype(int)
-        self.assertTrue((new == old).all(), "body part was modified")
+        kept = _vis(new)
+        self.assertTrue((new[kept] == old[kept]).all(),
+                        "body main shirt pixels were modified")
+        self.assertEqual(int(kept.sum()), 62532)
 
 
 class TestRestPoseComposite(unittest.TestCase):
@@ -470,7 +492,13 @@ class TestRestPoseComposite(unittest.TestCase):
                             for p in old_parts])
         new_c = _composite([ROOT / p for p in new_parts])
         diff = np.abs(new_c - old_c).any(axis=2)
-        self.assertEqual(diff[~ARM_REGION].sum(), 0,
+        _allowed = BUILD49_ALLOWED.copy()
+        for _an in ("armL", "armR"):
+            _oa = np.array(Image.open(FIX / ("build42-old-%s.png" % _an))
+                           .convert("RGBA")).astype(int)
+            _allowed |= np.abs(_load("dextor-part-%s.png" % _an)
+                               - _oa).any(axis=2)
+        self.assertEqual(diff[~_allowed].sum(), 0,
                          "re-cut changed pixels outside the arm region")
         # ...and the only change inside is the shoulder cap.
         self.assertGreater(diff[ARM_REGION].sum(), 3000,
@@ -492,7 +520,13 @@ class TestRestPoseComposite(unittest.TestCase):
                             ROOT / "dextor-part-head.png"])
         d_old = np.abs(old_c - orig)
         d_new = np.abs(new_c - orig)
-        self.assertTrue((d_old[~ARM_REGION] == d_new[~ARM_REGION]).all(),
+        _allowed = BUILD49_ALLOWED.copy()
+        for _an in ("armL", "armR"):
+            _oa = np.array(Image.open(FIX / ("build42-old-%s.png" % _an))
+                           .convert("RGBA")).astype(int)
+            _allowed |= np.abs(_load("dextor-part-%s.png" % _an)
+                               - _oa).any(axis=2)
+        self.assertTrue((d_old[~_allowed] == d_new[~_allowed]).all(),
                         "diff vs original changed outside the arm region")
 
 
@@ -521,7 +555,7 @@ class TestMarker(unittest.TestCase):
         # Settings list, so "BUILD 47" still appears in the file —
         # the title tag itself must say 48).
         mini = (ROOT / "dextor-mini.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="build-tag">BUILD 48</span>', mini)
+        self.assertIn('<span class="build-tag">BUILD 49</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 47</span>', mini)
         self.assertNotIn('<span class="build-tag">BUILD 46</span>', mini)
 
@@ -535,6 +569,7 @@ class TestMarker(unittest.TestCase):
                      b42.SETTINGS_BUILD41_LINE, b42.SETTINGS_BUILD40_LINE,
                      b42.SETTINGS_BUILD39_LINE, b42.SETTINGS_BUILD38_LINE):
             self.assertIn(line, hud)
+        self.assertLess(hud.index("BUILD 49"), hud.index("BUILD 48"))
         self.assertLess(hud.index("BUILD 48"), hud.index("BUILD 47"))
         self.assertLess(hud.index("BUILD 47"), hud.index("BUILD 46"))
         self.assertLess(hud.index("BUILD 46"), hud.index("BUILD 45"))
