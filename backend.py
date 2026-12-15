@@ -65,6 +65,12 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b31 = None
 
+# BUILD 49 — body awareness prompt (never "stuck in this chat box")
+try:
+    import jarvis_build49 as b49
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b49 = None
+
 
 class _SimpleRotator:
     """Minimal round-robin rotator, used only when jarvis_build31 is
@@ -2523,6 +2529,8 @@ class Agent:
 
     def _system_prompt(self):
         prompt = SYSTEM_PROMPT
+        if b49 is not None:
+            prompt += " " + b49.BODY_PROMPT
         if self.memory is not None:
             lines = self.memory.as_prompt_lines()
             if lines:
@@ -2860,6 +2868,8 @@ class Agent:
         # history on every short chat — that payload was the main
         # reason fast chat was not fast on the free tier.
         fast_prompt = getattr(b21, "FAST_SYSTEM_PROMPT", None) or self._system_prompt()
+        if b49 is not None:
+            fast_prompt += b49.FAST_BODY_PROMPT
         # BUILD 30 refined — best friend: the fast path must respect
         # serious mode too, or short chats would keep joking after
         # Faizan asked for serious.

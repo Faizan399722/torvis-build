@@ -1007,3 +1007,65 @@ Option B's interop path (e.g. a small prebuilt C# helper
 DLL) or Option C (Form.Region), with Faizan's approval. The
 mini title now says BUILD 48 and the Settings list tops at
 BUILD 48. Tests 1299 + new (see tests/test_build48.py).
+
+## BUILD 49 — Dextor does it + hands blend + tail border trail root cause + black outline
+
+Faizan tested BUILD 48 on his PC (2026-12-15): told to open
+his own settings page, or to go to the top right corner,
+Dextor said "I can't, I am stuck in this chat box"; his hands
+looked broken/detached; "the tail border line stays behind
+when the tail is in motion"; and he asked for black colour
+around the character body hugging its shape (explicitly NOT a
+box), size unchanged. All fixed together:
+
+1. DEXTOR DOES IT (jarvis_build49.py + jarvis.py + backend.py):
+   settings-open ("settings kholo", "open your settings") and
+   move-to-spot ("top right corner mein jao", "neeche left
+   mein betho", "center mein ao", all 9 spots, English +
+   Roman Urdu) are parsed in Python in native_chat and the voice/full-HUD
+   command path BEFORE the brain and actually done — native_open_settings shows the
+   standalone Settings window; the cat window moves to the
+   spot and the roam loop holds there 2 minutes. Root cause
+   of the refusal: no handler/tool existed, so the free model
+   improvised it. The full and fast brain prompts now also
+   state he has a body on the desktop and must never claim
+   he is stuck in a chat box. Windows' own settings and
+   questions about settings are not hijacked.
+2. HANDS BLEND (recut_build49.py): the BUILD 42 WHITE shoulder
+   cap disc read as a detached white ball on the black shirt.
+   It is now a BLACK sleeve disc (radius 30px) centred on the
+   shoulder pivot — rotation-invariant, merges into the shirt
+   like the sleeve in Faizan's drawing; the white forearm/hand
+   outside the disc is pixel-unchanged and swings out of the
+   sleeve as one limb in rest/talking/wave/coffee poses.
+3. TAIL BORDER TRAIL — ROOT CAUSE FOUND in the part PNGs:
+   dextor-part-body.png contained stray disconnected border
+   pixels belonging to the tail (outline loop x>463), both
+   arms and the cheeks. In the BODY part they never move with
+   the tail/arm, so the border line literally stayed behind.
+   The body part is now only its one main shirt component
+   (2,956 stray opaque px removed, main 62,532 px untouched).
+   Secondary hardening: in the exe (file://) the cat page
+   clears every frame with OPAQUE exact magenta #FF00FF (the
+   TransparencyKey colour) instead of transparent black, so
+   vacated pixels are explicitly repainted with the key
+   colour; browser previews stay transparent. No exhausted
+   approach retried (no BackColor setters, no DWM glass, no
+   WS_EX_COMPOSITED, no key-colour switch). Trail elimination
+   is NOT claimed — only Faizan's video on his PC proves it;
+   if a trail remains, the next step is the C# helper DLL
+   per-pixel alpha or Form.Region route, his decision.
+4. BLACK OUTLINE (dextor-cat.src.html): per-part outline
+   shader dilates each part's alpha (6 texels — Faizan picked
+   the thinner #2 of four shown, half the first 12) and paints
+   hard-edged black just outside it, behind all parts so only
+   the outer silhouette outline shows — hugging the body, not
+   a box, no glow colour, no pink fringe over the magenta key.
+5. SIZE UNCHANGED: CHAR_H/CHAR_W, pivots, camera FOV/distance
+   and window size untouched; outline grows outward only.
+
+The mini title now says BUILD 49 and the Settings list tops
+at BUILD 49. Tests: 1361 total (1340 before + 21 BUILD 49 tests);
+older marker/arm/body assertions updated to the BUILD 49
+invariants they supersede. NOT pushed/uploaded — Faizan must
+approve the upload separately (HARD RULE).

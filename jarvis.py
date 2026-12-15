@@ -243,6 +243,16 @@ try:
 except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
     b48 = None
 
+# BUILD 49 — Dextor does it (settings-open + move-to-spot parsed
+# in Python before the brain, never "stuck in this chat box") +
+# hands blend (black sleeve disc) + tail border trail root
+# cause (stray border pixels out of the body part) + black
+# silhouette outline, size unchanged. See jarvis_build49.py.
+try:
+    import jarvis_build49 as b49
+except Exception:  # noqa: BLE001 — pure-logic module, always present in the zip
+    b49 = None
+
 # ------------------------------------------------------------------ files ---
 def bundled_file(filename):
     """Path to a file bundled into the .exe (PyInstaller _MEIPASS) or
@@ -1782,6 +1792,55 @@ class JsApi:
         except Exception:  # noqa: BLE001 — a failed move is not fatal
             return False
 
+    def _do_build49_command(self, cmd, text):
+        """BUILD 49: actually DO a parsed settings/move command
+        and return the in-character reply. Never raises."""
+        try:
+            if cmd.get("action") == "open_settings":
+                res = self.native_open_settings()
+                ok = bool(isinstance(res, dict) and res.get("ok"))
+                log_error("BUILD49", "open_settings ok=%s" % ok)
+                return b49.settings_reply(text, ok=ok)
+            if cmd.get("action") == "move":
+                target = cmd.get("target") or "center"
+                cat = getattr(self, "_cat_window", None)
+                if cat is None:
+                    return ("Sir, main full HUD mein hoon — mini "
+                            "mode mein cat window ke saath ghoomta "
+                            "hoon, wahan bolo to foran wahan aa "
+                            "jaunga." if b49.is_roman_urdu(text) else
+                            "Sir, I am in the full HUD right now — "
+                            "in mini mode I roam with the cat "
+                            "window, ask me there and I will hop "
+                            "straight over.")
+                w, h = (1920, 1080)
+                try:
+                    import ctypes as _ct
+                    _u = _ct.windll.user32
+                    w, h = (_u.GetSystemMetrics(0),
+                            _u.GetSystemMetrics(1))
+                except Exception:  # noqa: BLE001 — fallback size
+                    pass
+                cw = int(getattr(cat, "width", 180) or 180)
+                ch = int(getattr(cat, "height", 180) or 180)
+                x, y = b49.position_for(target, w, h, cw, ch)
+                cat.move(x, y)
+                # Stay where Faizan put him: the roam loop holds
+                # off for 2 minutes instead of teleporting away
+                # seconds after he asked for this spot.
+                self._hold_until = time.time() + 120
+                self._last_teleport_time = time.time()
+                log_error("BUILD49", "move target=%s x=%d y=%d"
+                          % (target, x, y))
+                return b49.move_reply(text, target)
+        except Exception as e:  # noqa: BLE001 — never break chat
+            log_error("BUILD49", "command FAILED: %r" % (e,))
+        return ("Sir, woh nahi ho saka — jarvis.log mein likh "
+                "diya hai, ek dafa phir bolo."
+                if b49 is not None and b49.is_roman_urdu(text) else
+                "Sir, that did not work — it is in jarvis.log, "
+                "ask me once more.")
+
     def native_chat(self, text):
         """Typed HUD command: route it to the REAL brain (backend.chat),
         the same path voice commands already use. Before this, typed
@@ -1840,6 +1899,21 @@ class JsApi:
                 self._last_msg_time = time.time()
                 self._push_sleep(True)
                 return shown
+        # BUILD 49: settings-open and move-to-spot commands are
+        # parsed in Python and DONE here, before the brain — the
+        # free model used to improvise "I can't, I am stuck in
+        # this chat box" because no tool/handler existed. The
+        # brain prompts also know he has a body now (b49
+        # BODY_PROMPT in backend.py), so he never verbally
+        # refuses either. Works with no API key / quota at all.
+        if b49 is not None:
+            _cmd = b49.parse_command(str(text))
+            if _cmd is not None:
+                self._last_msg_time = time.time()
+                _reply = self._do_build49_command(_cmd, str(text))
+                if wake_line:
+                    _reply = wake_line + " " + _reply
+                return _reply
         try:
             reply = self._app._get_agent().chat(str(text))
         except Exception as e:  # noqa: BLE001
@@ -2563,6 +2637,7 @@ class JarvisApp:
         self.speaker.enabled = bool(config.get("voice_enabled", True))
         self._agent = None
         self._agent_snap = None
+        self._js_api = None  # BUILD 49: set by _run_mini/_run_window
         self._wake_listener = None
         self._tray_icon = None
         self._tray_notified = False
@@ -3459,6 +3534,20 @@ class JarvisApp:
             self.barge_in.clear()
         if self.voice_quality is not None:
             self.voice_quality.start_request()
+        # BUILD 49: spoken/full-HUD settings + move commands use
+        # the same deterministic Python handler as mini text chat,
+        # before the brain, so voice cannot verbally refuse either.
+        if b49 is not None:
+            _b49 = b49.parse_command(str(text))
+            if _b49 is not None:
+                _api = getattr(self, "_js_api", None)
+                if _api is None:
+                    _api = JsApi(self)
+                    self._js_api = _api
+                reply = _api._do_build49_command(_b49, str(text))
+                self.hud.log("TORVIS: " + calm_reply(reply))
+                self.speaker.say(clamp_for_speech(calm_reply(reply)))
+                return
         # BUILD 19: autopilot / site-watcher commands are handled
         # locally, never sent to the brain as a chat question — "turn
         # autopilot on", "watch this site", "site status". And asked
@@ -3945,6 +4034,7 @@ def _run_window(app):
     really destroyed (tray Quit)."""
     hud_url = bundled_file("jarvis-hud.html").as_uri()
     _hud_api = JsApi(app)
+    app._js_api = _hud_api
     window = webview.create_window("D.E.X.T.O.R.", url=hud_url,
                                    js_api=_hud_api, fullscreen=False)
     # BUILD 32: Settings gets its own window (created hidden, shown
@@ -4046,6 +4136,7 @@ def _run_mini(app):
     cat_url = bundled_file("dextor-cat.html").as_uri()
     text_url = bundled_file("dextor-mini.html").as_uri()
     api = JsApi(app)
+    app._js_api = api
     cat = webview.create_window("Dextor", url=cat_url, width=180, height=180,
                                 frameless=True, on_top=True,
                                 # BUILD 48 REVERTS BUILD 47 candidate
@@ -4227,6 +4318,10 @@ def _run_mini(app):
                 # teleporting in his sleep. Loop again and wait.
                 if (b30 is not None and hasattr(api, "_sleep")
                         and api._sleep.is_asleep()):
+                    continue
+                # BUILD 49: Faizan told him to go to a spot — hold
+                # there (2 minutes) instead of roaming away.
+                if _time.time() < getattr(api, "_hold_until", 0):
                     continue
                 w, h = _screen_size()
                 # BUILD 30 — autonomous/random motions (Faizan,
