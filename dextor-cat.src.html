@@ -96,7 +96,20 @@
     // cannot remove (it removes only the exact key colour). The
     // character is pixel art — hard edges are the intended
     // look, exactly as Faizan made the image.
-    renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    // BUILD 49 — OPAQUE KEY-COLOUR CLEAR in the exe: the cat
+    // page loads as file:// inside DEXTOR.exe, where the form's
+    // TransparencyKey removes the exact magenta key colour. Clearing
+    // with transparent black left vacated pixels to the
+    // compositor; clearing every frame with OPAQUE exact
+    // magenta explicitly repaints every non-character pixel
+    // with the key colour, so nothing can linger behind a
+    // moving tail/arm. In a browser preview (http/https) the
+    // clear stays transparent so the page previews normally;
+    // ?key=1 forces key mode for testing.
+    var KEY_MODE = location.protocol === "file:" ||
+      /[?&]key=1/.test(location.search);
+    renderer = new THREE.WebGLRenderer({ antialias: false,
+                                         alpha: !KEY_MODE });
   } catch (e) {
     stage.textContent = "This device can't show 3D here, Sir — the exe on your PC will still work.";
     window.setMood = function () {};
@@ -119,7 +132,8 @@
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
-  renderer.setClearColor(0x000000, 0);
+  renderer.setClearColor(KEY_MODE ? 0xff00ff : 0x000000,
+                         KEY_MODE ? 1 : 0);
   stage.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
@@ -274,19 +288,78 @@
     t.generateMipmaps = false;
     return t;
   }
+  // BUILD 49 — BLACK OUTLINE hugging the silhouette (Faizan,
+  // 2026-12-15: "add black colour around the character body,
+  // not a box around its body"). Each part gets an outline
+  // plane with the SAME texture: the shader paints hard black
+  // only where the fragment is outside the part but within
+  // OUTLINE_TEXELS of an opaque texel (alpha dilation), and
+  // discards everywhere else — a silhouette-hugging outline,
+  // never a rectangle, no glow/aura colour, hard edges so no
+  // pink fringe over the magenta key. The outline plane sits
+  // BEHIND every part (local z -0.05, renderOrder -1), so
+  // internal seams (arm over shirt, head over body) are
+  // covered by the parts themselves and only the OUTER
+  // silhouette outline shows. Character size, proportions,
+  // pivots and camera are unchanged — the outline grows
+  // outward only, exactly as asked.
+  // Faizan picked the thinner outline (#2 of 4 shown) on
+  // 2026-12-15 — 6 texels, half the first 12-texel version.
+  var OUTLINE_TEXELS = 6.0;
+  function outlineMaterial(tex) {
+    return new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex },
+                  texel: { value: new THREE.Vector2(1 / 576, 1 / 736) },
+                  radius: { value: OUTLINE_TEXELS } },
+      vertexShader:
+        "varying vec2 vUv;" +
+        "void main() { vUv = uv;" +
+        "  gl_Position = projectionMatrix * modelViewMatrix *" +
+        "                vec4(position, 1.0); }",
+      fragmentShader:
+        "uniform sampler2D map; uniform vec2 texel;" +
+        "uniform float radius; varying vec2 vUv;" +
+        "void main() {" +
+        "  if (texture2D(map, vUv).a >= 0.5) discard;" +
+        "  float hit = 0.0;" +
+        "  for (int i = 0; i < 16; i++) {" +
+        "    float a = float(i) * 6.2831853 / 16.0;" +
+        "    vec2 d = vec2(cos(a), sin(a));" +
+        "    if (texture2D(map, vUv + d * texel * radius).a >= 0.5)" +
+        "      hit = 1.0;" +
+        "    if (texture2D(map, vUv + d * texel * radius * 0.55).a >= 0.5)" +
+        "      hit = 1.0;" +
+        "  }" +
+        "  if (hit < 0.5) discard;" +
+        "  gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);" +
+        "}",
+      transparent: false,
+      depthWrite: true
+    });
+  }
   function makePart(src, px, py, z) {
     var g = new THREE.Group();
     g.position.set(px, py, z);
+    var tex = partTexture(src);
     var plane = mesh(
       new THREE.PlaneGeometry(CHAR_W, CHAR_H),
       // BUILD 48: alphaTest discards partial-alpha edge
       // fragments outright — every pixel is either his image
       // or exact magenta (keyed out), never a blended halo.
-      new THREE.MeshBasicMaterial({ map: partTexture(src),
+      new THREE.MeshBasicMaterial({ map: tex,
                                     transparent: true,
                                     alphaTest: 0.5 }),
       -px, CHAR_H / 2 - py, 0);
     g.add(plane);
+    // BUILD 49 outline plane (children[1]) — same geometry and
+    // texture, behind all parts; follows this part's pivot in
+    // every pose/animation.
+    var outline = mesh(
+      new THREE.PlaneGeometry(CHAR_W, CHAR_H),
+      outlineMaterial(tex),
+      -px, CHAR_H / 2 - py, -0.05);
+    outline.renderOrder = -1;
+    g.add(outline);
     charG.add(g);
     return g;
   }
@@ -308,6 +381,11 @@
     var m = headG.children[0].material;
     var want = asleep ? headTexSleep : headTexAwake;
     if (m.map !== want) { m.map = want; m.needsUpdate = true; }
+    // BUILD 49: the head outline follows the same texture swap.
+    var om = headG.children[1].material;
+    if (om.uniforms.map.value !== want) {
+      om.uniforms.map.value = want;
+    }
   }
   // Base pivots, so resetPose can put every part back exactly.
   var PIV = {
